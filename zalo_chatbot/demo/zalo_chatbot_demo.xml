@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo data, loaded only on databases created with demo data.
+     The demo bot has no webhook secret, so its webhook URL refuses every
+     request, and its token is a placeholder (Test Connection will fail). -->
+<odoo>
+    <record id="demo_bot" model="zalo.chatbot">
+        <field name="name">Innovasol CSKH (demo)</field>
+        <field name="type">personal</field>
+        <field name="bot_token">DEMO:REPLACE_WITH_YOUR_BOT_TOKEN</field>
+        <field name="auto_assign_mode">load_balance</field>
+        <field name="welcome_message">Xin chào! Innovasol có thể giúp gì cho bạn?</field>
+        <field name="offline_message">Cảm ơn bạn đã nhắn tin. Chúng tôi sẽ trả lời trong giờ làm việc (8:00 - 17:30).</field>
+        <field name="working_hours_start">8.0</field>
+        <field name="working_hours_end">17.5</field>
+        <field name="working_days">mon_sat</field>
+        <field name="state">active</field>
+    </record>
+
+    <record id="demo_member_admin" model="zalo.chatbot.member">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="user_id" ref="base.user_admin"/>
+        <field name="role">admin</field>
+    </record>
+    <record id="demo_member_demo" model="zalo.chatbot.member">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="user_id" ref="base.user_demo"/>
+        <field name="role">agent</field>
+    </record>
+
+    <!-- 1. VIP customer, assigned, waiting for our answer -->
+    <record id="demo_conv_anh" model="zalo.conversation">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="external_user_id">demo_zalo_1001</field>
+        <field name="external_user_name">Nguyễn Minh Anh</field>
+        <field name="external_user_phone">0903 123 456</field>
+        <field name="customer_priority">vip</field>
+        <field name="assigned_agent_id" ref="base.user_demo"/>
+        <field name="assigned_at" eval="(DateTime.now() - timedelta(minutes=50)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="state">assigned</field>
+    </record>
+    <record id="demo_msg_anh_1" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_anh"/>
+        <field name="message_id">demo_m_1001_1</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1001</field>
+        <field name="text_content">Chào shop, đơn S00042 của mình bao giờ giao vậy ạ?</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=52)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_msg_anh_2" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_anh"/>
+        <field name="message_id">demo_m_1001_2</field>
+        <field name="direction">outgoing</field>
+        <field name="message_type">text</field>
+        <field name="author_type">agent</field>
+        <field name="agent_id" ref="base.user_demo"/>
+        <field name="text_content">Chào chị Anh, đơn S00042 đang được đóng gói, dự kiến giao chiều mai ạ.</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=47)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_msg_anh_3" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_anh"/>
+        <field name="message_id">demo_m_1001_3</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1001</field>
+        <field name="text_content">Cảm ơn shop. Mình đổi áo sang size L được không ạ?</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=6)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_att_size_chart" model="ir.attachment">
+        <field name="name">bang-size-ao.png</field>
+        <field name="datas" type="base64" file="zalo_chatbot/demo/size_chart.png"/>
+        <field name="mimetype">image/png</field>
+        <field name="res_model">zalo.conversation</field>
+        <field name="res_id" ref="demo_conv_anh"/>
+    </record>
+    <record id="demo_msg_anh_4" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_anh"/>
+        <field name="message_id">demo_m_1001_4</field>
+        <field name="direction">outgoing</field>
+        <field name="message_type">photo</field>
+        <field name="author_type">agent</field>
+        <field name="agent_id" ref="base.user_demo"/>
+        <field name="text_content">Dạ được ạ. Chị xem bảng size, size L hợp với chị nhé.</field>
+        <field name="photo_caption">Dạ được ạ. Chị xem bảng size, size L hợp với chị nhé.</field>
+        <field name="attachment_ids" eval="[(6, 0, [ref('demo_att_size_chart')])]"/>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=4)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_msg_anh_5" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_anh"/>
+        <field name="message_id">demo_m_1001_5</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1001</field>
+        <field name="text_content">Ok shop, đổi giúp mình sang size L nhé.</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=2)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <!-- 2. New customer, nobody assigned yet -->
+    <record id="demo_conv_bao" model="zalo.conversation">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="external_user_id">demo_zalo_1002</field>
+        <field name="external_user_name">Trần Quốc Bảo</field>
+        <field name="customer_priority">high</field>
+        <field name="state">open</field>
+    </record>
+    <record id="demo_msg_bao_1" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_bao"/>
+        <field name="message_id">demo_m_1002_1</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1002</field>
+        <field name="text_content">Cho mình hỏi giá combo 3 hộp trà gừng, giao về Đà Nẵng mất mấy ngày?</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=3)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <!-- 3. Answered, waiting for the customer -->
+    <record id="demo_conv_ha" model="zalo.conversation">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="external_user_id">demo_zalo_1003</field>
+        <field name="external_user_name">Lê Thu Hà</field>
+        <field name="assigned_agent_id" ref="base.user_admin"/>
+        <field name="state">assigned</field>
+    </record>
+    <record id="demo_msg_ha_1" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_ha"/>
+        <field name="message_id">demo_m_1003_1</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1003</field>
+        <field name="text_content">Shop có xuất hoá đơn VAT cho công ty không ạ?</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(hours=2, minutes=10)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_msg_ha_2" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_ha"/>
+        <field name="message_id">demo_m_1003_2</field>
+        <field name="direction">outgoing</field>
+        <field name="message_type">text</field>
+        <field name="author_type">agent</field>
+        <field name="agent_id" ref="base.user_admin"/>
+        <field name="text_content">Dạ có ạ. Chị gửi giúp em tên công ty và mã số thuế, em xuất ngay khi giao hàng.</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(hours=2)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <!-- 4. Closed -->
+    <record id="demo_conv_huy" model="zalo.conversation">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="external_user_id">demo_zalo_1004</field>
+        <field name="external_user_name">Phạm Gia Huy</field>
+        <field name="assigned_agent_id" ref="base.user_demo"/>
+        <field name="state">assigned</field>
+    </record>
+    <record id="demo_msg_huy_1" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_huy"/>
+        <field name="message_id">demo_m_1004_1</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">text</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1004</field>
+        <field name="text_content">Mình nhận được hàng rồi nhé, cảm ơn shop!</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(days=1, hours=3)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="demo_msg_huy_2" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_huy"/>
+        <field name="message_id">demo_m_1004_2</field>
+        <field name="direction">outgoing</field>
+        <field name="message_type">text</field>
+        <field name="author_type">agent</field>
+        <field name="agent_id" ref="base.user_demo"/>
+        <field name="text_content">Cảm ơn anh Huy đã ủng hộ. Chúc anh một ngày tốt lành!</field>
+        <field name="state">sent</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(days=1, hours=2)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <!-- 5. Protected user (Decree 13/2023): Zalo hides the content -->
+    <record id="demo_conv_protected" model="zalo.conversation">
+        <field name="chatbot_id" ref="demo_bot"/>
+        <field name="external_user_id">demo_zalo_1005</field>
+        <field name="external_user_name">Khách hàng 1005</field>
+        <field name="is_protected_user" eval="True"/>
+        <field name="state">open</field>
+    </record>
+    <record id="demo_msg_protected_1" model="zalo.message">
+        <field name="conversation_id" ref="demo_conv_protected"/>
+        <field name="message_id">demo_m_1005_1</field>
+        <field name="direction">incoming</field>
+        <field name="message_type">unsupported</field>
+        <field name="author_type">external</field>
+        <field name="external_user_id">demo_zalo_1005</field>
+        <field name="is_protected_content" eval="True"/>
+        <field name="state">skipped</field>
+        <field name="sent_at" eval="(DateTime.now() - timedelta(minutes=30)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+
+    <!-- Close the finished conversation (runs on demo install) -->
+    <function model="zalo.conversation" name="write">
+        <value eval="[ref('demo_conv_huy')]"/>
+        <value eval="{'state': 'closed', 'close_reason': 'resolved', 'closed_by': ref('base.user_demo'), 'closed_at': (DateTime.now() - timedelta(days=1, hours=2)).strftime('%Y-%m-%d %H:%M:%S')}"/>
+    </function>
+</odoo>

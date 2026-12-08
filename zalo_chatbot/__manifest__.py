@@ -1,36 +1,27 @@
 # -*- coding: utf-8 -*-
 {
-    "name": "Zalo Chatbot Management",
-    "version": "19.0.1.1.1",
-    "category": "Live Chat / Customer Service",
-    "summary": "Quản lý chatbot Zalo với inbox CSKH đa người dùng, phân quyền, assignment realtime",
+    "name": "Zalo Chatbot Inbox",
+    "version": "19.0.2.0.0",
+    "category": "Productivity/Discuss",
+    "summary": "Answer Zalo customers from Odoo: shared inbox with per-bot roles, auto-assignment, Discuss integration, audit log (Zalo Bot Platform)",
     "description": """
-Module quản lý chatbot Zalo cho Odoo 19.
-
-Tính năng chính (v1.1):
-- CRUD nhiều Zalo chatbot (Personal Bot + Zalo OA)
-- Phân quyền theo user/group (Admin/Supervisor/Agent/Readonly)
-- Inbox realtime: kanban Open/Assigned/Closed
-- Conversation thread view
-- Auto-assign: round_robin / load_balance / first_available
-- Audit log mọi action
-
-Xem spec tại zalo_connector/spec/FRS-ZALO-CHATBOT-MANAGEMENT.md
-và gap analysis tại zalo_connector/spec/EVAL-ZALO-API-VS-FRS.md.
+Connect a Zalo Bot Platform bot to Odoo and answer customers as a team:
+webhook intake, shared inbox, per-bot roles, auto-assignment, Discuss
+integration and an audit log. See static/description/index.html.
     """,
-    "author": "TT99 Developer",
-    "website": "https://example.com",
-    "license": "OPL-1",
+    "author": "RobertHoang",
+    "maintainer": "RobertHoang",
+    "website": "https://innovasol.tech",
+    "support": "support@innovasol.tech",
+    "license": "LGPL-3",
+    "images": ["static/description/banner.png"],
     "depends": [
         "base",
         "mail",
         "bus",
         "queue_job",
     ],
-    "external_dependencies": {
-        # TODO: Thêm "requests", "cryptography" khi service layer implement (Cycle 12+)
-        # Hiện tại chỉ test models, không cần HTTP client.
-    },
+    "external_dependencies": {"python": ["requests"]},
     "data": [
         "security/zalo_chatbot_security.xml",
         "security/ir.model.access.csv",
@@ -57,11 +48,9 @@ và gap analysis tại zalo_connector/spec/EVAL-ZALO-API-VS-FRS.md.
             "zalo_chatbot/static/src/views/chat_thread/chat_thread.xml",
             "zalo_chatbot/static/src/views/chat_thread_page/chat_thread_page.js",
             "zalo_chatbot/static/src/views/chat_thread_page/chat_thread_page.xml",
-            "zalo_chatbot/static/src/views/inbox_kanban/inbox_kanban.js",
-            "zalo_chatbot/static/src/views/inbox_kanban/inbox_kanban.xml",
         ],
     },
-    "demo": [],
+    "demo": ["demo/zalo_chatbot_demo.xml"],
     "post_init_hook": "_post_init_hook",
     "installable": True,
     "application": True,

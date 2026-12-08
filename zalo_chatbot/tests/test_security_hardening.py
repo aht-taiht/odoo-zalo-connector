@@ -191,6 +191,15 @@ class TestInboundImageDownload(_ZaloCase):
         self.assertTrue(atts)
         self.assertFalse(any(atts.mapped('public')))
 
+    def test_non_zalo_domain_not_fetched(self):
+        fake = self._fake_get()
+        public_dns = [(2, 1, 6, '', ('203.162.4.190', 443))]
+        with patch('requests.get', fake), patch('socket.getaddrinfo', return_value=public_dns):
+            self.bot_a.process_incoming({'event_name': 'message.image.received', 'message': {
+                'message_id': 'hard_img_3', 'photo_url': 'https://attacker.example/rebind.png',
+                'from': {'id': 'hard_cust_a'}}})
+        fake.assert_not_called()
+
     def test_private_address_not_fetched(self):
         fake = self._fake_get()
         with patch('requests.get', fake):
@@ -334,3 +343,101 @@ class TestRoleGroupSync(TransactionCase):
         user.group_ids = [(4, team.id)]
         self.env['zalo.chatbot.group.access'].create({'chatbot_id': bot.id, 'group_id': team.id, 'role': 'supervisor'})
         self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.all_group_ids)
+
+    def test_bot_admin_role_is_not_global_admin(self):
+        bot = self.env['zalo.chatbot'].create({'name': 'Sync A', 'type': 'personal', 'bot_token': '1:a'})
+        user = _user(self.env, 'sync_bot_admin')
+        self.env['zalo.chatbot.member'].create({'chatbot_id': bot.id, 'user_id': user.id, 'role': 'admin'})
+        self.assertNotIn(self.env.ref('zalo_chatbot.group_admin'), user.all_group_ids)
+        self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.all_group_ids)
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestUpgradeDisarmsOldDemoBot(TransactionCase):
+    """Databases installed with 1.x got a demo bot whose webhook secret is in
+    the published source. The 2.0 migration must disarm it."""
+
+    def _migrate(self):
+        import importlib.util
+        from odoo.tools.misc import file_path
+        path = file_path('zalo_chatbot/migrations/2.0.0/post-migrate.py')
+        spec = importlib.util.spec_from_file_location('zalo_post_migrate_200', path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        mod.migrate(self.env.cr, '19.0.1.1.1')
+
+    def test_known_demo_secret_cleared_and_bot_archived(self):
+        bot = self.env['zalo.chatbot'].create({
+            'name': 'Demo CSKH Bot', 'type': 'personal', 'bot_token': 'DEMO_TOKEN_REPLACE_ME',
+            'webhook_secret': 'demo-webhook-secret-12345678'})
+        real = self.env['zalo.chatbot'].create({
+            'name': 'Real bot', 'type': 'personal', 'bot_token': '42:real',
+            'webhook_secret': 'a-real-secret-value'})
+        self.env.flush_all()
+        self._migrate()
+        self.env.invalidate_all()
+        self.assertFalse(bot.webhook_secret)
+        self.assertFalse(bot.active)
+        self.assertEqual(real.webhook_secret, 'a-real-secret-value')
+        self.assertTrue(real.active)
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestCustomerReplyEndsWaiting(_ZaloCase):
+    """'waiting' means waiting for the customer: their reply must put the
+    conversation back in front of the agent."""
+
+    def _incoming(self, conv, mid):
+        self.env['zalo.message'].create({'conversation_id': conv.id, 'direction': 'incoming',
+                                         'message_type': 'text', 'text_content': 'again',
+                                         'author_type': 'external', 'message_id': mid})
+
+    def test_reply_to_assigned_conversation_goes_back_to_assigned(self):
+        self.conv_a.state = 'waiting'
+        self._incoming(self.conv_a, 'wait_1')
+        self.assertEqual(self.conv_a.state, 'assigned')
+
+    def test_reply_to_unassigned_conversation_goes_back_to_open(self):
+        self.conv_b.state = 'waiting'
+        self._incoming(self.conv_b, 'wait_2')
+        self.assertEqual(self.conv_b.state, 'open')
+
+    def test_reply_to_closed_conversation_stays_closed(self):
+        self.conv_b.state = 'closed'
+        self._incoming(self.conv_b, 'wait_3')
+        self.assertEqual(self.conv_b.state, 'closed')
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestThreadMessages(_ZaloCase):
+    """The chat screen asked for zalo.message.attachment_ids, a field that did
+    not exist: the screen showed 'Odoo Server Error' for every conversation."""
+
+    def test_thread_lists_messages_with_attachment_links(self):
+        img = self.env['ir.attachment'].with_user(self.agent).create({
+            'name': 'size.png', 'raw': b'\x89PNG' + b'0' * 200, 'mimetype': 'image/png',
+            'res_model': 'zalo.conversation', 'res_id': self.conv_a.id})
+        fake = MagicMock()
+        fake.send_photo.return_value = {'ok': True, 'result': {'message_id': 'thread_img'}}
+        with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=fake):
+            sent = self.conv_a.with_user(self.agent).action_send_text('Bảng size', attachment_ids=[img.id])
+        self.assertEqual(sent.attachment_ids, img)
+        messages = self.conv_a.with_user(self.agent).get_thread_messages()
+        last = messages[-1]
+        self.assertEqual(last['text_content'], 'Bảng size')
+        self.assertEqual(last['attachment_ids'][0]['url'], f'/web/image/{img.id}')
+        self.assertEqual(messages[0]['text_content'], 'hello A')
+
+    def test_thread_denied_to_outsider(self):
+        with self.assertRaises((AccessError)):
+            self.conv_b.with_user(self.agent).get_thread_messages()
+
+    def test_downloaded_photo_belongs_to_conversation(self):
+        resp = MagicMock(status_code=200, content=b'\x89PNG' + b'0' * 300, headers={'Content-Type': 'image/png'})
+        public_dns = [(2, 1, 6, '', ('203.162.4.190', 443))]
+        with patch('requests.get', return_value=resp), patch('socket.getaddrinfo', return_value=public_dns):
+            self.bot_a.process_incoming({'event_name': 'message.image.received', 'message': {
+                'message_id': 'thread_in_img', 'photo_url': 'https://zdn.vn/p.png', 'from': {'id': 'hard_cust_a'}}})
+        msg = self.env['zalo.message'].search([('message_id', '=', 'thread_in_img')])
+        self.assertTrue(msg.attachment_ids)
+        self.assertEqual(set(msg.attachment_ids.mapped('res_model')), {'zalo.conversation'})

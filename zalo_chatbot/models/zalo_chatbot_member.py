@@ -8,9 +8,13 @@ Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.2
 
 from odoo import models, fields, api
 
-# Odoo group that gives the record-level access matching a per-bot role.
+# Odoo group whose record rules match a per-bot role. Every one of these
+# rules is limited to the bots the user belongs to, so the sync never widens
+# access beyond what the role grants. The global "Admin" group (all bots of the
+# company, bot configuration) is deliberately not synced: a bot admin gets the
+# Supervisor tier; global administrators are chosen in the user settings.
 ROLE_GROUPS = {
-    'admin': 'zalo_chatbot.group_admin',
+    'admin': 'zalo_chatbot.group_supervisor',
     'supervisor': 'zalo_chatbot.group_supervisor',
     'agent': 'zalo_chatbot.group_agent',
     'readonly': 'zalo_chatbot.group_readonly',

@@ -1,0 +1,142 @@
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <div class="oe_span12">
+            <h2 class="oe_slogan">Zalo Chatbot Inbox for Odoo 19</h2>
+            <h3 class="oe_slogan" style="color:#5a5a5a;">
+                Answer your Zalo customers as a team, without leaving Odoo
+            </h3>
+            <p class="oe_mt32" style="text-align:center;">
+                Connect a bot from the Zalo Bot Platform and every message your customers send it lands in
+                a shared Odoo inbox. Conversations are assigned to your agents, answered from Odoo, and every
+                action is logged.
+            </p>
+            <p style="text-align:center; margin-top:24px;">
+                <img src="images/inbox.png"
+                     class="oe_picture oe_screenshot"
+                     style="max-width:100%; box-shadow:0 4px 16px rgba(0,0,0,.12); border-radius:8px;"
+                     alt="Inbox board with Zalo conversations grouped as Open, Assigned, Waiting Customer and Closed"/>
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">Reply with text, pictures and stickers</h2>
+        <div class="oe_span12">
+            <p style="text-align:center;">
+                Open a conversation to see the whole exchange and reply. Attach a picture (a price list, a
+                size chart, a delivery note) and it is sent to the customer with your text as caption.
+                Each message shows whether Zalo accepted it, and why when it did not.
+            </p>
+            <p style="text-align:center; margin-top:24px;">
+                <img src="images/chat.png"
+                     class="oe_picture oe_screenshot"
+                     style="max-width:100%; box-shadow:0 4px 16px rgba(0,0,0,.12); border-radius:8px;"
+                     alt="Chat screen: customer questions on the left, agent replies with a size chart picture on the right"/>
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">Works inside Discuss</h2>
+        <div class="oe_span6">
+            <p class="oe_mt32">
+                Every conversation also gets its own Discuss channel. Customer messages appear there with
+                the usual unread counters and notifications, so agents can work from the Discuss app or the
+                chat windows they already use.
+            </p>
+            <p>
+                What the assigned agent types in that channel is sent to the customer on Zalo, pictures
+                included.
+            </p>
+        </div>
+        <div class="oe_span6">
+            <img src="images/discuss.png"
+                 class="oe_picture oe_screenshot"
+                 style="max-width:100%; box-shadow:0 4px 16px rgba(0,0,0,.12); border-radius:8px;"
+                 alt="Discuss channel showing two messages from a Zalo customer"/>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">The right person on every conversation</h2>
+        <div class="oe_span4">
+            <h4 class="oe_mt32" style="color:#0552D2;">Roles per bot</h4>
+            <p>
+                Give users &mdash; or whole groups such as your sales team &mdash; a role on each bot:
+                <b>Admin</b>, <b>Supervisor</b>, <b>Agent</b> or <b>Read-only</b>. Agents see the
+                conversations assigned to them and the ones nobody has taken yet; supervisors see every
+                conversation of their bots and assign them.
+            </p>
+        </div>
+        <div class="oe_span4">
+            <h4 class="oe_mt32" style="color:#0552D2;">Automatic assignment</h4>
+            <p>
+                New conversations can be assigned automatically: <b>round robin</b>, <b>load balance</b>
+                (fewest open conversations) or <b>first available</b> (who is online in Odoo). Agents can
+                also claim an open conversation themselves.
+            </p>
+        </div>
+        <div class="oe_span4">
+            <h4 class="oe_mt32" style="color:#0552D2;">Nothing slips through</h4>
+            <p>
+                Supervisors are alerted when a conversation waits more than 30 minutes without an agent.
+                A customer's reply brings a conversation back from &ldquo;waiting&rdquo;. Assignments,
+                replies, failures and closings are kept in an audit log.
+            </p>
+        </div>
+        <div class="oe_span12" style="margin-top:24px; text-align:center;">
+            <img src="images/bot_access.png"
+                 class="oe_picture oe_screenshot"
+                 style="max-width:100%; box-shadow:0 4px 16px rgba(0,0,0,.12); border-radius:8px;"
+                 alt="Bot settings: auto-assignment mode and the users and groups that work on this bot"/>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">Built to keep customer chats private</h2>
+        <div class="oe_span12">
+            <ul style="max-width:860px; margin:0 auto;">
+                <li>The webhook only accepts calls that carry the bot's secret token (and its signature when
+                    Zalo sends one). A bot without a secret accepts nothing.</li>
+                <li>Only people with a role on a bot can read its conversations and messages; other employees
+                    do not see the app. Bot tokens and secrets are visible to Zalo administrators only.</li>
+                <li>Pictures sent by customers are stored as private files of the conversation, downloaded
+                    only from Zalo's own media servers.</li>
+                <li>Customers protected under Decree 13/2023/ND-CP are flagged, and Zalo keeps their message
+                    content hidden.</li>
+            </ul>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container oe_dark">
+    <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">Good to know</h2>
+        <div class="oe_span12">
+            <ul style="max-width:860px; margin:0 auto;">
+                <li>Works with bots of the <b>Zalo Bot Platform</b> (created at bot.zapps.me). Zalo Official
+                    Account (OA) bots are not supported yet.</li>
+                <li>Incoming messages are processed as background jobs by
+                    <a href="https://apps.odoo.com/apps/modules/19.0/queue_job">Job Queue</a> (OCA): its job
+                    runner must be running (<code>server_wide_modules = web,queue_job</code> and workers),
+                    otherwise messages wait in the queue.</li>
+                <li>Your Odoo must be reachable over HTTPS for Zalo to deliver messages. After entering the
+                    bot token and a webhook secret, click <b>Register Webhook</b> on the bot.</li>
+                <li>The interface is mostly in Vietnamese, with some labels in English. Works on Odoo 19
+                    Community and Enterprise.</li>
+                <li>Also from us: <a href="https://apps.odoo.com/apps/modules/19.0/zalo_sso">Zalo SSO Login</a>,
+                    to let customers sign in to your portal with their Zalo account.</li>
+                <li>Upgrading from version 1.x: the demo bot that 1.x created on every install is disabled
+                    automatically, since its webhook secret was public.</li>
+            </ul>
+        </div>
+    </div>
+</section>

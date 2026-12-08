@@ -8,6 +8,8 @@ C37: linked_user_id recomputes when external_user_id changes
 """
 import defusedxml.ElementTree as DET
 
+import unittest
+
 from odoo.tests import TransactionCase, tagged
 
 
@@ -18,6 +20,8 @@ class TestLinkedUserId(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        if 'auth.oauth.provider' not in cls.env:
+            raise unittest.SkipTest("auth_oauth is not installed (optional for zalo_chatbot)")
         # Create Zalo OAuth provider
         cls.zalo_provider = cls.env['auth.oauth.provider'].sudo().create({
             'name': 'Zalo',

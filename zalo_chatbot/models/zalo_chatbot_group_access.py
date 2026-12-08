@@ -24,6 +24,7 @@ class ZaloChatbotGroupAccess(models.Model):
     )
     group_id = fields.Many2one(
         'res.groups',
+        domain=[('share', '=', False)],
         string='Group',
         required=True,
         ondelete='cascade',
@@ -78,6 +79,9 @@ class ZaloChatbotGroupAccess(models.Model):
         """Make the granted group imply the Zalo group of its role, so its
         members get the matching record rules."""
         for access in self.filtered('active'):
+            if access.group_id.share:
+                # Portal/public groups cannot hold internal groups.
+                continue
             group = self.env.ref(ROLE_GROUPS[access.role])
             if access.group_id != group and group not in access.group_id.all_implied_ids:
                 access.group_id.sudo().write({'implied_ids': [(4, group.id)]})

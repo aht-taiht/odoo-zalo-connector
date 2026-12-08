@@ -10,17 +10,26 @@
             <t t-else="">
                 <t t-foreach="props.messages" t-as="msg" t-key="msg.id">
                     <div t-attf-class="o_message d-flex mb-2 {{ msg.direction === 'incoming' ? 'justify-content-start' : 'justify-content-end' }}">
-                        <div t-attf-class="o_message_bubble p-2 rounded {{ msg.direction === 'incoming' ? 'bg-light' : 'bg-primary text-white' }}"
+                        <div t-attf-class="o_message_bubble p-2 rounded {{ msg.direction === 'incoming' ? 'bg-white border' : 'bg-primary text-white' }}"
                              style="max-width: 70%;">
-                            <t t-if="msg.message_type === 'text'">
-                                <t t-esc="msg.text_content || ''"/>
+                            <t t-if="msg.is_protected_content">
+                                <i class="fa fa-shield"/> Khách hàng được bảo vệ (Nghị định 13/2023): Zalo ẩn nội dung
                             </t>
-                            <t t-elif="msg.is_protected_content">
-                                <i class="fa fa-shield"/> Protected user (content masked)
+                            <t t-elif="msg.message_type === 'sticker'">
+                                <img t-if="msg.sticker_url" t-att-src="msg.sticker_url" alt="sticker"
+                                     style="max-width: 120px; max-height: 120px;"/>
+                                <span t-else="">Sticker</span>
                             </t>
-                            <t t-elif="msg.state === 'failed'">
-                                <i class="fa fa-exclamation-triangle text-danger"/> Gửi thất bại
+                            <t t-else="">
+                                <img t-if="msg.message_type === 'photo' and msg.photo_url and !hasAttachments(msg)"
+                                     t-att-src="msg.photo_url" alt="photo" class="img-fluid rounded mb-1"
+                                     style="max-height: 220px;"/>
+                                <div t-if="msg.text_content or msg.photo_caption" class="o_zalo_text"
+                                     t-esc="msg.text_content or msg.photo_caption"/>
                             </t>
+                            <div t-if="msg.state === 'failed'" class="small mt-1" t-att-title="msg.error_message or ''">
+                                <i class="fa fa-exclamation-triangle"/> Gửi thất bại
+                            </div>
                             <t t-if="hasAttachments(msg)">
                                 <ZaloChatbotAttachmentList
                                     attachments="msg.attachment_ids"

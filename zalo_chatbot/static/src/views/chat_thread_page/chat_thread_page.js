@@ -25,8 +25,12 @@ export class ZaloChatbotChatThreadAction extends Component {
 
     setup() {
         this.action = useService("action");
+        // After a page reload the router only restores the parent record of
+        // the URL (/odoo/action-x/<conversation id>/zalo_chatbot_chat_thread)
+        // as active_id.
         this.conversationId = this.props.action.context?.conversation_id
             || this.props.action.params?.conversation_id
+            || this.props.action.context?.active_id
             || null;
     }
 

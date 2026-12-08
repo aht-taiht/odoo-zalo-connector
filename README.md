@@ -1,0 +1,52 @@
+# Zalo for Odoo
+
+Odoo modules for working with Zalo customers. Each Odoo series is a branch (`19.0`); modules sit at
+the root of the branch.
+
+| Module | What it does | Depends on |
+|---|---|---|
+| `zalo_chatbot` | Shared inbox for a Zalo Bot Platform bot: webhook intake, per-bot roles, auto-assignment, Discuss integration, audit log | `mail`, `bus`, `queue_job` (OCA) |
+
+Store page: <https://apps.odoo.com/apps/modules/19.0/zalo_chatbot> · Related: [Zalo SSO Login](https://apps.odoo.com/apps/modules/19.0/zalo_sso)
+
+## Setup
+
+1. Install [`queue_job`](https://github.com/OCA/queue) and run its job runner:
+   `server_wide_modules = web,queue_job` and `workers > 0` in the Odoo configuration.
+   Incoming webhooks are processed as jobs; without the runner they wait in the queue.
+2. Install `zalo_chatbot`. The administrator gets the *Zalo Chatbot / Admin* group.
+3. Create a bot at <https://bot.zapps.me>, then in *Zalo Chatbot → Configuration → Chatbots*:
+   bot token, a webhook secret (8–256 characters), the people or groups who work on it, and
+   **Register Webhook**. Odoo must be reachable over HTTPS (`web.base.url`).
+
+Zalo Official Account (OA) bots are not supported yet.
+
+## Access model
+
+- A role on a bot (Admin, Supervisor, Agent, Read-only), given to a user or to a group, decides
+  what that person sees. Giving a role also gives the matching *Zalo Chatbot* group (a bot Admin
+  gets the Supervisor group). The global *Admin* group — every bot of the company, bot
+  configuration — is assigned by hand in the user settings.
+- Agents see the conversations assigned to them and unassigned ones; supervisors see every
+  conversation of their bots. Messages follow their conversation.
+- Bot tokens and secrets are readable by Zalo administrators only.
+- The webhook refuses calls without the bot's secret (and with a wrong `X-Bot-Signature` when Zalo
+  sends one). A bot without a secret accepts nothing.
+- Customer pictures are private attachments of the conversation, downloaded only from Zalo media
+  domains (system parameter `zalo_chatbot.media_domains`).
+
+## Upgrading from 1.x
+
+Version 1.x created a demo bot on every install whose webhook secret is in the public source. The
+2.0 migration clears that secret and archives the bot when it still has the placeholder token.
+Access is now limited to people with a role on a bot: check the *Access Control* tab of your bots
+after upgrading.
+
+## Tests
+
+```bash
+odoo-bin --addons-path=<odoo>/addons,<queue_job>,<this repo> -d <test db> \
+  -i zalo_chatbot --test-enable --stop-after-init --test-tags=/zalo_chatbot
+```
+
+License: LGPL-3. Author: RobertHoang — <https://innovasol.tech>

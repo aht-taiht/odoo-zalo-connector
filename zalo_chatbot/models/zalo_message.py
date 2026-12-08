@@ -105,6 +105,12 @@ class ZaloMessage(models.Model):
         store=True,
     )
 
+    attachment_ids = fields.Many2many(
+        'ir.attachment', 'zalo_message_attachment_rel', 'message_id', 'attachment_id',
+        string='Attachments',
+        help='Files of this message, attached to the conversation (same access).',
+    )
+
     # ===== Mail mirror (Cycle 45d - Task 2) =====
     mail_message_id = fields.Many2one(
         'mail.message',
@@ -134,13 +140,18 @@ class ZaloMessage(models.Model):
             conv = msg.conversation_id
             if msg.direction == 'incoming':
                 # Unread increment
-                conv.sudo().write({
+                vals = {
                     'unread_count': conv.unread_count + 1,
                     'last_message_at': msg.sent_at,
                     'last_message_preview': (msg.text_content or '')[:100],
                     'last_message_direction': 'incoming',
                     'message_count': conv.message_count + 1,
-                })
+                }
+                # "waiting" = waiting for the customer: their reply hands the
+                # conversation back to the agent (or the queue).
+                if conv.state == 'waiting':
+                    vals['state'] = 'assigned' if conv.assigned_agent_id else 'open'
+                conv.sudo().write(vals)
             elif msg.direction == 'outgoing':
                 conv.sudo().write({
                     'unread_count': 0,  # Agent đã reply → reset unread

@@ -81,14 +81,12 @@ export class ZaloChatbotChatThread extends Component {
             );
             this.state.conversation = conv;
 
-            const messages = await this.orm.searchRead(
-                "zalo.message",
-                [["conversation_id", "=", this.props.conversationId]],
-                ["id", "direction", "text_content", "photo_url",
-                 "sticker_id", "state", "agent_id", "external_user_id",
-                 "sent_at", "is_protected_content", "message_type",
-                 "attachment_ids", "photo_caption"],
-                { order: "sent_at asc", limit: 200 }
+            // Server checks the conversation access and returns each message
+            // with its attachments as {id, name, mimetype, url}.
+            const messages = await this.orm.call(
+                "zalo.conversation",
+                "get_thread_messages",
+                [[this.props.conversationId]]
             );
             this.state.messages = messages;
             this._scrollToBottom();

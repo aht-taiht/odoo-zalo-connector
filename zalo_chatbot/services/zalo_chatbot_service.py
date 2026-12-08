@@ -636,17 +636,17 @@ class ZaloChatbotService:
             ext = 'webp'
 
         try:
-            # Private, attached to the customer's Discuss channel: only its
-            # members (the agents) can open it. ``public`` would let anyone
-            # fetch /web/image/<id>.
-            channel = zalo_msg.conversation_id._mail_channel_id
+            # Private, attached to the conversation: whoever may read the
+            # conversation may open it. ``public`` would let anyone fetch
+            # /web/image/<id>.
             att = self.env['ir.attachment'].sudo().create({
                 'name': f"zalo_{prefix}_{zalo_msg.message_id or zalo_msg.id}.{ext}",
                 'mimetype': content_type,
                 'raw': resp.content,
-                'res_model': 'discuss.channel' if channel else False,
-                'res_id': channel.id if channel else 0,
+                'res_model': 'zalo.conversation',
+                'res_id': zalo_msg.conversation_id.id,
             })
+            zalo_msg.sudo().attachment_ids = [(4, att.id)]
             _logger.info(
                 "Bug H: downloaded Zalo %s %d bytes → attachment %s",
                 prefix, len(resp.content), att.id,
@@ -656,18 +656,28 @@ class ZaloChatbotService:
             _logger.exception("Bug H: failed to create ir.attachment: %s", e)
             return []
 
-    @staticmethod
-    def _is_safe_media_url(url):
-        """Only fetch https URLs whose host resolves to public addresses.
+    DEFAULT_MEDIA_DOMAINS = 'zdn.vn,zadn.vn,zalo.me,zaloapp.com,zalo.vn,zaloplatforms.com'
+
+    def _is_safe_media_url(self, url):
+        """Only fetch https URLs on Zalo's media domains that resolve to
+        public addresses.
 
         The URL comes from the webhook payload; without this check the server
-        could be made to fetch internal addresses (SSRF).
+        could be made to fetch internal addresses (SSRF). The domain list
+        (system parameter ``zalo_chatbot.media_domains``) also rules out DNS
+        tricks on attacker-owned names.
         """
         try:
             parsed = urlparse(url)
         except ValueError:
             return False
         if parsed.scheme != 'https' or not parsed.hostname:
+            return False
+        domains = self.env['ir.config_parameter'].sudo().get_param(
+            'zalo_chatbot.media_domains', self.DEFAULT_MEDIA_DOMAINS)
+        host = parsed.hostname.lower().rstrip('.')
+        allowed = [d.strip().lower() for d in domains.split(',') if d.strip()]
+        if not any(host == d or host.endswith('.' + d) for d in allowed):
             return False
         try:
             infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
@@ -754,10 +764,6 @@ class ZaloChatbotService:
         if attachment_ids and not mail_msg.attachment_ids:
             mail_msg.sudo().write({
                 'attachment_ids': [(4, aid) for aid in attachment_ids],
-            })
-            self.env['ir.attachment'].sudo().browse(attachment_ids).write({
-                'res_model': 'mail.message',
-                'res_id': mail_msg.id,
             })
         # Link zalo.message → mail.message for cross-referencing
         zalo_msg.sudo().mail_message_id = mail_msg.id

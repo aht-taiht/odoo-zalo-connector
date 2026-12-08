@@ -72,6 +72,7 @@ class ZaloConversation(models.Model):
         default='open',
         required=True,
         index=True,
+        group_expand='_group_expand_states',
     )
     close_reason = fields.Selection([
         ('resolved', 'Resolved'),
@@ -164,6 +165,11 @@ class ZaloConversation(models.Model):
         help='User Odoo đã đăng ký qua Zalo SSO với cùng Zalo ID. '
              'Trống nếu chưa có Odoo account.',
     )
+
+    def _group_expand_states(self, states, domain):
+        """Inbox columns in workflow order, empty ones included (archived
+        conversations stay out of the board)."""
+        return ['open', 'assigned', 'waiting', 'closed']
 
     # ===== CRUD (Cycle 45 - Task 1) =====
 
@@ -492,6 +498,9 @@ class ZaloConversation(models.Model):
             'state': 'pending',
         })
 
+        if attachment_ids:
+            msg.attachment_ids = [(6, 0, attachments.ids)]
+
         # 6. Gọi Zalo API — chọn sendPhoto (nếu có image) hoặc sendMessage
         primary_image = image_attachments[:1]
         if primary_image:
@@ -792,6 +801,40 @@ class ZaloConversation(models.Model):
             })
 
         return msg
+
+    # ===== Chat screen data =====
+
+    _THREAD_FIELDS = (
+        'id', 'direction', 'message_type', 'text_content', 'photo_url', 'photo_caption',
+        'sticker_id', 'sticker_url', 'state', 'error_message', 'external_user_id',
+        'sent_at', 'is_protected_content',
+    )
+
+    def get_thread_messages(self, limit=200):
+        """Latest messages of this conversation for the chat screen, oldest
+        first, with their attachments as ``{id, name, mimetype, url}``."""
+        self.ensure_one()
+        try:
+            self._check_user_access('read')
+        except AccessDenied as e:
+            raise AccessError(e.args[0] if e.args else _("Access Denied")) from None
+        messages = self.env['zalo.message'].sudo().search(
+            [('conversation_id', '=', self.id)], order='sent_at desc, id desc', limit=limit,
+        ).sorted(lambda m: (m.sent_at or fields.Datetime.now(), m.id))
+        result = []
+        for message in messages:
+            values = {name: message[name] for name in self._THREAD_FIELDS}
+            values['sent_at'] = fields.Datetime.to_string(message.sent_at) if message.sent_at else False
+            values['agent_id'] = [message.agent_id.id, message.agent_id.name] if message.agent_id else False
+            values['attachment_ids'] = [{
+                'id': att.id,
+                'name': att.name,
+                'mimetype': att.mimetype,
+                'url': (f'/web/image/{att.id}' if (att.mimetype or '').startswith('image/')
+                        else f'/web/content/{att.id}?download=true'),
+            } for att in message.attachment_ids]
+            result.append(values)
+        return result
 
     # ===== OWL ClientAction (Cycle 39) =====
 

@@ -7,7 +7,7 @@
                 <strong>
                     <t t-esc="state.conversation?.external_user_name || state.conversation?.name || ''"/>
                 </strong>
-                <span t-if="state.conversation?.is_protected_user" class="badge badge-warning ml-2">Protected</span>
+                <span t-if="state.conversation?.is_protected_user" class="badge text-bg-warning ms-2">Protected</span>
             </div>
 
             <!-- Messages (C19: delegated to <MessageList/>) -->
@@ -19,7 +19,7 @@
             </div>
 
             <!-- Input (C19: delegated to <Composer/>) -->
-            <ZaloChatbotComposer
+            <ZaloChatbotComposer t-if="state.conversation"
                 thread="state.conversation"
                 onSendMessage.bind="sendViaComposer"
             />

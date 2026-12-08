@@ -101,16 +101,16 @@
                                 <div class="o_kanban_card_header_title">
                                     <field name="external_user_name"/>
                                     <t t-if="record.linked_user_id.raw_value">
-                                        <span class="badge badge-success"
+                                        <span class="badge text-bg-success"
                                               title="User đã đăng ký Odoo qua Zalo SSO">
                                             <i class="fa fa-check"/> Odoo User
                                         </span>
                                     </t>
                                     <t t-if="record.customer_priority.raw_value === 'vip'">
-                                        <span class="badge badge-danger">VIP</span>
+                                        <span class="badge text-bg-danger">VIP</span>
                                     </t>
                                     <t t-if="record.is_protected_user.raw_value">
-                                        <span class="badge badge-warning">Protected</span>
+                                        <span class="badge text-bg-warning">Protected</span>
                                     </t>
                                 </div>
                                 <div class="o_kanban_card_header_right">
@@ -126,7 +126,7 @@
                                 </div>
                                 <div class="o_kanban_card_footer_right">
                                     <t t-if="record.unread_count.raw_value > 0">
-                                        <span class="badge badge-primary">
+                                        <span class="badge text-bg-primary">
                                             <t t-esc="record.unread_count.raw_value"/>
                                         </span>
                                     </t>

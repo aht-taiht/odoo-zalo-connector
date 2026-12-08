@@ -134,6 +134,8 @@ class TestInboundAuthorIsCustomer(TransactionCase):
 
     def test_inbound_author_uses_linked_user_partner(self):
         """Có linked user (SSO cùng oauth_uid) → author = partner của user đó."""
+        if 'oauth_uid' not in self.env['res.users']._fields:
+            self.skipTest("auth_oauth is not installed (optional for zalo_chatbot)")
         linked = self.env['res.users'].create({
             'name': 'Linked Customer',
             'login': 'linked_customer_b3',
