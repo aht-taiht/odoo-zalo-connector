@@ -62,7 +62,9 @@ class TestComposerWiring(TransactionCase):
 
     def test_chat_thread_keeps_bus_subscription(self):
         src, _ = self._read("static/src/views/chat_thread/chat_thread.js")
-        self.assertIn('this.busService.subscribe("notification"', src)
+        self.assertIn('this.busService.subscribe("zalo_chatbot/notification"', src)
+        # No string channel: any session could subscribe to it.
+        self.assertNotIn("addChannel", src)
         self.assertIn("this.busService.unsubscribe(", src)
         self.assertIn("onWillUnmount", src)
 

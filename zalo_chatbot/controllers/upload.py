@@ -13,6 +13,7 @@ import json
 import logging
 
 from odoo import http
+from odoo.exceptions import AccessDenied, AccessError
 from odoo.http import request
 
 _logger = logging.getLogger(__name__)
@@ -40,7 +41,6 @@ class ZaloChatbotUploadController(http.Controller):
         type='http',
         auth='user',
         methods=['POST'],
-        csrf=False,
     )
     def upload(self, **kw):
         """Upload file → ir.attachment linked to zalo.conversation."""
@@ -53,9 +53,14 @@ class ZaloChatbotUploadController(http.Controller):
         except (TypeError, ValueError):
             return self._error(400, 'invalid_conversation_id')
 
-        conv = request.env['zalo.conversation'].sudo().browse(conv_id)
+        conv = request.env['zalo.conversation'].browse(conv_id)
         if not conv.exists():
             return self._error(404, 'conversation_not_found')
+        # Same rule as replying: only people who may write in this conversation.
+        try:
+            conv._check_user_access('write')
+        except (AccessDenied, AccessError):
+            return self._error(403, 'forbidden')
 
         # 2. Get file (multipart uploads live in request.httprequest.files)
         file = request.httprequest.files.get('file')

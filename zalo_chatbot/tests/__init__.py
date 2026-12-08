@@ -36,3 +36,4 @@ from . import test_composer_wiring
 from . import test_attachment_list
 from . import test_migration_post_migrate
 from . import test_discuss_notify
+from . import test_security_hardening

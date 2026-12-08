@@ -66,11 +66,14 @@ class ZaloBotPlatformService:
                 )
             return data
         except Exception as e:
-            _logger.exception("Zalo Bot API request failed: method=%s", method)
+            # The token is part of the URL, and requests puts the URL in its
+            # error messages: never let it reach logs or message records.
+            error = str(e).replace(self.bot_token, '***')
+            _logger.warning("Zalo Bot API request failed: method=%s error=%s", method, error)
             return {
                 'ok': False,
                 'error_code': 500,
-                'description': f"Network error: {str(e)}",
+                'description': f"Network error: {error}",
             }
 
     def get_me(self) -> dict:
@@ -116,11 +119,15 @@ class ZaloBotPlatformService:
             params['caption'] = caption
         return self._call('sendPhoto', params)
 
-    def send_sticker(self, chat_id: str, sticker_id: str) -> dict:
-        """Gửi sticker (ID từ stickers.zaloapp.com)."""
+    def send_sticker(self, chat_id: str, sticker: str) -> dict:
+        """Gửi sticker (ID từ stickers.zaloapp.com).
+
+        Keyword ``sticker`` matches the Zalo field and the call site in
+        ``zalo.conversation.action_send_sticker``.
+        """
         return self._call('sendSticker', {
             'chat_id': chat_id,
-            'sticker': sticker_id,
+            'sticker': sticker,
         })
 
     def send_chat_action(self, chat_id: str, action: str = 'typing') -> dict:

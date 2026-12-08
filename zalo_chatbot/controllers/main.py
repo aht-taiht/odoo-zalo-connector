@@ -56,7 +56,9 @@ class ZaloChatbotWebhookController(http.Controller):
             'X-Bot-Api-Secret-Token', ''
         )
         expected_secret = chatbot.webhook_secret or ''
-        if not hmac.compare_digest(provided_secret, expected_secret):
+        # A bot without a configured secret must not accept anything:
+        # compare_digest('', '') would otherwise let every request in.
+        if not expected_secret or not hmac.compare_digest(provided_secret, expected_secret):
             _logger.warning(
                 "Webhook auth failed. bot_id=%s ip=%s",
                 bot_id, request.httprequest.remote_addr,
@@ -86,7 +88,6 @@ class ZaloChatbotWebhookController(http.Controller):
                 return self._json_error(403, "invalid_signature")
 
         # 3. Parse JSON
-        raw_body = request.httprequest.get_data()
         try:
             payload = json.loads(raw_body)
         except (json.JSONDecodeError, ValueError) as e:

@@ -8,6 +8,14 @@ Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.2
 
 from odoo import models, fields, api
 
+# Odoo group that gives the record-level access matching a per-bot role.
+ROLE_GROUPS = {
+    'admin': 'zalo_chatbot.group_admin',
+    'supervisor': 'zalo_chatbot.group_supervisor',
+    'agent': 'zalo_chatbot.group_agent',
+    'readonly': 'zalo_chatbot.group_readonly',
+}
+
 
 class ZaloChatbotMember(models.Model):
     _name = 'zalo.chatbot.member'
@@ -24,6 +32,7 @@ class ZaloChatbotMember(models.Model):
         'res.users',
         string='User',
         required=True,
+        domain=[('share', '=', False)],
         ondelete='cascade',
         index=True,
     )
@@ -59,3 +68,27 @@ class ZaloChatbotMember(models.Model):
         'Mỗi user chỉ có 1 member record trong 1 chatbot. '
         'Dùng record cũ hoặc xóa trước khi tạo mới.',
     )
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        members = super().create(vals_list)
+        members._sync_role_groups()
+        return members
+
+    def write(self, vals):
+        res = super().write(vals)
+        if {'role', 'user_id', 'active'} & set(vals):
+            self._sync_role_groups()
+        return res
+
+    def _sync_role_groups(self):
+        """Give each member the Zalo group of their role.
+
+        Record rules are attached to these groups; a role without its group
+        would show the user nothing. Groups are only added, never removed:
+        the user may hold them through another bot.
+        """
+        for member in self.filtered('active'):
+            group = self.env.ref(ROLE_GROUPS[member.role])
+            if group not in member.user_id.all_group_ids:
+                member.user_id.sudo().write({'group_ids': [(4, group.id)]})

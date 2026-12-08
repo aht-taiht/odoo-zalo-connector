@@ -46,27 +46,21 @@ export class ZaloChatbotChatThread extends Component {
 
         this.threadRef = useRef("thread");
 
-        // Subscribe to bus.bus notifications.
-        // Cycle 45c: Odoo's bus_service fires 'notification' type; channel is in payload.
+        // The server sends "zalo_chatbot/notification" to each agent's own
+        // partner channel, which every logged-in session already listens to.
         this._busSubscriptionCallback = (payload, { id: notifId }) => {
             this._onBusNotification(payload, notifId);
         };
-        this.busService.subscribe("notification", this._busSubscriptionCallback);
-        this.busService.addChannel(`zalo_chatbot_${this._getBotId()}`);
+        this.busService.subscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
 
         onMounted(async () => {
             await this.loadConversation();
-            // Add channel with correct bot_id AFTER conversation loads
-            const botId = this._getBotId();
-            if (botId) {
-                this.busService.addChannel(`zalo_chatbot_${botId}`);
-            }
         });
 
         onWillUnmount(() => {
             // Cleanup subscription
             if (this._busSubscriptionCallback) {
-                this.busService.unsubscribe("notification", this._busSubscriptionCallback);
+                this.busService.unsubscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
             }
         });
     }

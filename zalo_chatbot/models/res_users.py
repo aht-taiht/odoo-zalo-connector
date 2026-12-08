@@ -73,17 +73,15 @@ class ResUsers(models.Model):
         """
         self.ensure_one()
         try:
-            channel = (self.env['ir.config_parameter'].sudo().get_param(
-                'zalo_chatbot.notify_channel', 'zalo_chatbot_notify'
-            ))
-            payload = {
-                'event': 'stale_unassigned_alert',
-                'title': title,
-                'body': body,
-                **kwargs,
-            }
+            # simple_notification on the user's own partner channel is shown
+            # as a toast by the web client (bus simple_notification service).
             self.env['bus.bus'].sudo()._sendone(
-                channel, 'notification', payload
+                self.partner_id, 'simple_notification', {
+                    'title': title,
+                    'message': body,
+                    'type': 'warning',
+                    'sticky': False,
+                },
             )
         except Exception:
             _logger = __import__('logging').getLogger(__name__)

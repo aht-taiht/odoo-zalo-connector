@@ -6,12 +6,13 @@ TDD Cycles 5-6: Implement minimum để pass tests.
 Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.4
 """
 
+import json
 import logging
 
 from markupsafe import Markup, escape
 
 from odoo import models, fields, api, _
-from odoo.exceptions import AccessDenied
+from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -219,7 +220,9 @@ class ZaloConversation(models.Model):
     def _find_linked_odoo_user(self):
         """Tìm res.users đã SSO với cùng Zalo ID. Trả về False nếu không có."""
         self.ensure_one()
-        if not self.external_user_id:
+        # oauth_uid comes from auth_oauth, which is not a dependency: without
+        # it there is simply no linked Odoo account.
+        if not self.external_user_id or 'oauth_uid' not in self.env['res.users']._fields:
             return False
         user = self.env['res.users'].sudo().search([
             ('oauth_uid', '=', self.external_user_id),
@@ -253,7 +256,9 @@ class ZaloConversation(models.Model):
             True nếu OK
         """
         user = self.env.user
-        for conv in self:
+        # Read the facts as superuser: this method is the access decision, it
+        # must answer with AccessDenied rather than trip over record rules.
+        for conv in self.sudo():
             role = conv.chatbot_id._get_user_role(user)
 
             # No access at all
@@ -315,6 +320,13 @@ class ZaloConversation(models.Model):
         self._check_user_access('assign')
 
         for conv in self:
+            # The assignee joins the customer's Discuss channel: it must be
+            # someone who works on this bot, not any user of the database.
+            if agent not in conv.chatbot_id._get_eligible_agents():
+                raise UserError(_(
+                    "%(user)s is not an agent of chatbot %(bot)s.",
+                    user=agent.display_name, bot=conv.chatbot_id.name,
+                ))
             # Dùng sudo() cho write — đã authorize qua _check_user_access
             # Odoo ACL chỉ là layer 1, layer 2 là chatbot access
             conv.sudo().write({
@@ -441,14 +453,8 @@ class ZaloConversation(models.Model):
         Returns:
             zalo.message record
         """
-        # 1. Validate
-        if not (1 <= len(text) <= 2000):
-            from odoo.exceptions import ValidationError
-            raise ValidationError(
-                _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
-            )
-
-        # 2. Permission check
+        text = text or ''
+        # 1. Permission check
         self._check_user_access('write')
 
         # 3. Phân loại attachment theo mimetype
@@ -459,9 +465,17 @@ class ZaloConversation(models.Model):
         image_attachments = self.env['ir.attachment']
         if attachment_ids:
             attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
+            # Only files the sender may read: each image gets a public token URL.
+            attachments.check_access('read')
             for att in attachments:
                 if (att.mimetype or '').startswith('image/'):
                     image_attachments |= att
+
+        # 2. Validate: an image may go without caption, plain text needs 1-2000 chars
+        if len(text) > 2000 or (not text and not image_attachments):
+            raise ValidationError(
+                _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
+            )
 
         # 4. Get API service
         api_service = self.chatbot_id._get_zalo_api_service()
@@ -537,7 +551,7 @@ class ZaloConversation(models.Model):
                 # mới được coi là HTML đã safe; str raw sẽ bị sanitize và escape
                 # mọi tag (Discuss hiện "<p>text</p>" literal). ``escape(text)``
                 # đảm bảo XSS-safe trước khi wrap Markup.
-                body_html = Markup(f"<p>{escape(text)}</p>")
+                body_html = Markup(f"<p>{escape(text)}</p>") if text else Markup('')
                 post_kwargs = {
                     'body': body_html,
                     'message_type': 'comment',
@@ -588,7 +602,7 @@ class ZaloConversation(models.Model):
                 'action': 'message_failed',
                 'actor_id': self.env.user.id,
                 'actor_type': 'user',
-                'details': f'{{"error_code": {error_code}, "error": "{error_msg}"}}',
+                'details': json.dumps({'error_code': error_code, 'error': error_msg}),
             })
 
         return msg
@@ -606,7 +620,9 @@ class ZaloConversation(models.Model):
         - Audit log
         """
         for conv in self:
-            # Permission: agent phải có quyền read (và đang ở state=open)
+            # Permission: only people who answer for this bot may claim
+            if conv.chatbot_id._get_user_role(self.env.user) not in ('agent', 'supervisor', 'admin'):
+                raise AccessError(_("Bạn không có quyền nhận conversation này."))
             if conv.state != 'open':
                 continue
             if conv.assigned_agent_id:
@@ -875,6 +891,13 @@ class ZaloConversation(models.Model):
     # ===== Dashboard (Cycle 29) =====
 
     @api.model
+    def _check_dashboard_bot(self, chatbot_id):
+        """Dashboard figures are only for bots the user works on."""
+        if self.env.su or chatbot_id in self.env.user.zalo_chatbot_ids.ids:
+            return
+        raise AccessError(_("Bạn không có quyền xem thống kê chatbot này."))
+
+    @api.model
     def get_dashboard_count_by_state(self, chatbot_id):
         """Count conversations theo state cho 1 chatbot.
 
@@ -887,6 +910,7 @@ class ZaloConversation(models.Model):
         Returns:
             dict: {state: count, total: int}
         """
+        self._check_dashboard_bot(chatbot_id)
         Conversation = self.sudo()
         result = {
             'open': 0,
@@ -927,6 +951,7 @@ class ZaloConversation(models.Model):
     @api.model
     def get_dashboard_top_agents(self, chatbot_id, limit=10):
         """Top agents theo số conv assigned/waiting."""
+        self._check_dashboard_bot(chatbot_id)
         self.env.cr.execute("""
             SELECT assigned_agent_id, COUNT(*) as cnt
             FROM zalo_conversation
@@ -947,6 +972,7 @@ class ZaloConversation(models.Model):
     @api.model
     def get_dashboard_avg_response_time(self, chatbot_id):
         """Avg first response time (seconds) cho 1 chatbot."""
+        self._check_dashboard_bot(chatbot_id)
         self.env.cr.execute("""
             SELECT
                 COALESCE(AVG(first_response_time_seconds), 0) as avg_sec,
@@ -1011,7 +1037,10 @@ class ZaloConversation(models.Model):
         )
         # generate_access_token() trả list[str] (1 token / record); idempotent:
         # tái dùng token cũ nếu attachment đã có.
-        attachment = self.env['ir.attachment'].sudo().browse(attachment_id)
+        attachment = self.env['ir.attachment'].browse(attachment_id)
+        # The URL below is public: only hand it out for files the caller can read.
+        attachment.check_access('read')
+        attachment = attachment.sudo()
         token = attachment.access_token or attachment.generate_access_token()[0]
         return f"{base_url}/web/image/{attachment_id}?access_token={token}"
 
@@ -1035,7 +1064,6 @@ class ZaloConversation(models.Model):
         """
         attachment = self.env['ir.attachment'].browse(attachment_id)
         if not attachment.exists():
-            from odoo.exceptions import ValidationError
             raise ValidationError(
                 _("Attachment ID %s không tồn tại.") % attachment_id
             )

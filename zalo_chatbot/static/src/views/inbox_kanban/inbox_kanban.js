@@ -14,7 +14,7 @@ import { useService } from "@web/core/utils/hooks";
  * Mounted via:
  *   <field name="js_class">zalo_chatbot_inbox_kanban</field>
  *
- * Channel: zalo_chatbot_<bot_id>
+ * Bus type: "zalo_chatbot/notification" (sent to each agent's partner channel)
  * Events: 'incoming_message', 'conversation_assigned', 'conversation_closed'
  */
 export class ZaloChatbotInboxKanban extends Component {
@@ -38,28 +38,17 @@ export class ZaloChatbotInboxKanban extends Component {
         this._busSubscriptionCallback = (payload) => {
             this._onBusNotification(payload);
         };
-        this.busService.subscribe("notification", this._busSubscriptionCallback);
+        this.busService.subscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
 
         onMounted(() => {
-            this._addBusChannel();
             this.loadInbox();
         });
 
         onWillUnmount(() => {
             if (this._busSubscriptionCallback) {
-                this.busService.unsubscribe("notification", this._busSubscriptionCallback);
+                this.busService.unsubscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
             }
         });
-    }
-
-    async _addBusChannel() {
-        const channel = this._getChannel();
-        await this.busService.addChannel(channel);
-    }
-
-    _getChannel() {
-        const id = this.props.chatbotId || 0;
-        return `zalo_chatbot_${id}`;
     }
 
     async loadInbox() {
@@ -94,7 +83,10 @@ export class ZaloChatbotInboxKanban extends Component {
         const inner = notif?.payload || notif;
         if (!inner) return;
 
-        const { event, conversation_id } = inner;
+        const { event, conversation_id, chatbot_id } = inner;
+        if (this.props.chatbotId && chatbot_id && chatbot_id !== this.props.chatbotId) {
+            return;
+        }
 
         if (event === "incoming_message") {
             this._onIncomingMessage(conversation_id, inner);

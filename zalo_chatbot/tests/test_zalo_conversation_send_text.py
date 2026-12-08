@@ -392,11 +392,13 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Hello with bus push'
             )
 
-        channel_name = f'zalo_chatbot_{self.chatbot.id}'
+        # Sent to the agent's own partner channel, typed zalo_chatbot/notification
+        channel_name = f'"res.partner",{self.agent.partner_id.id}]'
         precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
         matched = [
             n for n in precommit
             if channel_name in n.get('channel', '')
+            and 'zalo_chatbot/notification' in n.get('message', '')
         ]
         self.assertGreater(
             len(matched), 0,
@@ -430,11 +432,13 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Will fail'
             )
 
-        channel_name = f'zalo_chatbot_{self.chatbot.id}'
+        # Sent to the agent's own partner channel, typed zalo_chatbot/notification
+        channel_name = f'"res.partner",{self.agent.partner_id.id}]'
         precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
         matched = [
             n for n in precommit
             if channel_name in n.get('channel', '')
+            and 'zalo_chatbot/notification' in n.get('message', '')
         ]
         self.assertEqual(
             len(matched), 0,

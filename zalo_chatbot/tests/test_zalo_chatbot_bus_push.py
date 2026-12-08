@@ -10,6 +10,8 @@ Pattern Odoo chuẩn:
 Spec: FRS §5.2 — Incoming Message Flow
 """
 
+import json
+
 from odoo.tests import TransactionCase, tagged
 
 
@@ -42,6 +44,16 @@ class TestZaloChatbotBusPush(TransactionCase):
             'type': 'personal',
             'bot_token': 'token',
         })
+        cls.agent = cls.env['res.users'].create({
+            'name': 'Bus Agent', 'login': 'bus_agent',
+            'group_ids': [(4, cls.env.ref('base.group_user').id)],
+        })
+        cls.env['zalo.chatbot.member'].create({
+            'chatbot_id': cls.chatbot.id, 'user_id': cls.agent.id, 'role': 'agent',
+        })
+        # Notifications go to each agent's partner channel, typed
+        # "zalo_chatbot/notification" (never to a guessable string channel).
+        cls.channel_name = f'"res.partner",{cls.agent.partner_id.id}]'
 
     def test_process_incoming_pushes_notification_to_bus(self):
         """process_incoming phải push notification qua bus.bus._sendone.
@@ -58,9 +70,10 @@ class TestZaloChatbotBusPush(TransactionCase):
         self.chatbot.process_incoming(payload)
 
         # Verify precommit data có notification
-        channel_name = f'zalo_chatbot_{self.chatbot.id}'
+        channel_name = self.channel_name
         precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
-        matched = [n for n in precommit if channel_name in n.get('channel', '')]
+        matched = [n for n in precommit if channel_name in n.get('channel', '')
+                   and 'zalo_chatbot/notification' in n.get('message', '')]
         self.assertGreater(len(matched), 0, f"Phải có notification cho channel {channel_name}")
 
     def test_bus_notification_contains_conversation_id(self):
@@ -80,7 +93,7 @@ class TestZaloChatbotBusPush(TransactionCase):
         ])
 
         # Verify precommit data có chứa conv id
-        channel_name = f'zalo_chatbot_{self.chatbot.id}'
+        channel_name = self.channel_name
         precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
         matched = [
             n for n in precommit

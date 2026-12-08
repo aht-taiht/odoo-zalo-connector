@@ -82,10 +82,10 @@ class TestZaloChatbotWebhookController(HttpCase):
         Job = self.env['queue.job']
         jobs = Job.sudo().search([
             ('channel', '=', 'zalo_chatbot.webhook'),
-        ])
+        ], order='id desc')
         self.assertGreater(len(jobs), 0, "queue_job should be enqueued")
         # Job mới nhất phải liên quan tới chatbot của ta
-        latest = jobs[-1]
+        latest = jobs[0]
         self.assertIn(str(self.chatbot.id), latest.func_string)
 
     # ===== Auth failures =====

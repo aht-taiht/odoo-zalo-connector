@@ -9,7 +9,7 @@ Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.1
 """
 
 from odoo import models, fields, api, _
-from odoo.exceptions import ValidationError
+from odoo.exceptions import UserError, ValidationError
 import logging
 
 _logger = logging.getLogger(__name__)
@@ -28,7 +28,7 @@ class ZaloChatbot(models.Model):
     type = fields.Selection(
         selection=[
             ('personal', 'Bot Cá Nhân (Personal Bot)'),
-            ('oa', 'Zalo OA Bot'),
+            ('oa', 'Zalo OA Bot (chưa hỗ trợ gửi/nhận)'),
         ],
         string='Loại bot',
         required=True,
@@ -41,6 +41,7 @@ class ZaloChatbot(models.Model):
     # ===== Personal Bot fields =====
     bot_token = fields.Char(
         string='Bot Token',
+        groups='zalo_chatbot.group_admin',
         help='Lấy từ Zalo Bot Creator. Format: 123456789:abc-xyz',
     )
     bot_info = fields.Json(
@@ -55,16 +56,17 @@ class ZaloChatbot(models.Model):
 
     # ===== Zalo OA Bot fields =====
     app_id = fields.Char(string='App ID')
-    secret_key = fields.Char(string='Secret Key')
+    secret_key = fields.Char(string='Secret Key', groups='zalo_chatbot.group_admin')
     oa_id = fields.Char(string='OA ID')
-    access_token = fields.Char(string='OA Access Token')
-    refresh_token = fields.Char(string='OA Refresh Token')
+    access_token = fields.Char(string='OA Access Token', groups='zalo_chatbot.group_admin')
+    refresh_token = fields.Char(string='OA Refresh Token', groups='zalo_chatbot.group_admin')
     token_expire_at = fields.Datetime(string='Token Expire At')
 
     # ===== Webhook =====
     webhook_url = fields.Char(string='Webhook URL')
     webhook_secret = fields.Char(
         string='Webhook Secret Token',
+        groups='zalo_chatbot.group_admin',
         help='Secret dùng verify X-Bot-Api-Secret-Token header. 8-256 ký tự.',
     )
     webhook_registered_at = fields.Datetime(string='Webhook Registered At')
@@ -257,7 +259,8 @@ class ZaloChatbot(models.Model):
             ZaloBotPlatformService,
         )
         if self.type == 'personal':
-            return ZaloBotPlatformService(bot_token=self.bot_token)
+            # Tokens are admin-only fields; agents still send through the bot.
+            return ZaloBotPlatformService(bot_token=self.sudo().bot_token)
         # Future: OA type
         raise NotImplementedError(
             f"Zalo API service chưa implement cho type={self.type}"
@@ -324,14 +327,15 @@ class ZaloChatbot(models.Model):
             dict: notification action
         """
         self.ensure_one()
-        if not self.webhook_secret:
+        webhook_secret = self.sudo().webhook_secret
+        if not webhook_secret:
             raise ValidationError(_("Vui lòng set webhook_secret trước."))
 
-        api_service = self._get_zalo_api_service()
+        api_service = self._get_oa_safe_api_service()
         base_url = self.env['ir.config_parameter'].sudo().get_param('web.base.url')
         webhook_url = f"{base_url}/zalo/chatbot/webhook/{self.id}"
 
-        result = api_service.set_webhook(webhook_url, self.webhook_secret)
+        result = api_service.set_webhook(webhook_url, webhook_secret)
         if result.get('ok'):
             self.write({
                 'webhook_url': webhook_url,
@@ -348,35 +352,20 @@ class ZaloChatbot(models.Model):
             }
         raise ValidationError(_("Zalo API error: %s") % result.get('description'))
 
-    # ===== Default admin setup (Cycle 34) =====
-
-    @api.model
-    def _ensure_admin_in_group(self, user_ref, group_ref):
-        """Ensure user is in zalo group (idempotent).
-
-        Called from data/zalo_chatbot_default_admin.xml via <function>.
-        Add user vào group nếu chưa thuộc (không remove nếu đã thuộc).
-
-        Args:
-            user_ref: res.users record (e.g. base.user_admin)
-            group_ref: res.groups record (e.g. zalo_chatbot.group_admin)
-        """
-        if not user_ref or not group_ref:
-            _logger.warning(
-                "_ensure_admin_in_group: missing user or group reference"
-            )
-            return
-        if group_ref not in user_ref.groups_id:
-            user_ref.write({'groups_id': [(4, group_ref.id)]})
-            _logger.info(
-                "Added user '%s' to zalo_chatbot group '%s'",
-                user_ref.login, group_ref.name,
-            )
+    def _get_oa_safe_api_service(self):
+        """API service for UI buttons: explain instead of crashing on OA bots."""
+        try:
+            return self._get_zalo_api_service()
+        except NotImplementedError:
+            raise UserError(_(
+                "Zalo OA bots are not supported yet. Use a Zalo Bot Platform "
+                "personal bot (bot.zapps.me)."
+            ))
 
     def action_test_connection(self):
-        """Test connection tới Zalo API. Stub."""
+        """Test connection tới Zalo API."""
         self.ensure_one()
-        api_service = self._get_zalo_api_service()
+        api_service = self._get_oa_safe_api_service()
         result = api_service.get_me()
         if result.get('ok'):
             return {
@@ -507,6 +496,7 @@ class ZaloChatbot(models.Model):
             ('active', '=', True),
         ])
         for ga in group_accesses:
-            group_users |= ga.group_id.users
+            # Odoo 19: res.groups.users is gone; all_user_ids includes implied members.
+            group_users |= ga.group_id.all_user_ids
 
         return (members | group_users).filtered('active')

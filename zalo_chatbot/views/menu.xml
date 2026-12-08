@@ -39,6 +39,8 @@
 
         <!-- Menu Structure -->
         <menuitem id="menu_zalo_chatbot_root" name="Zalo Chatbot"
+                  web_icon="zalo_chatbot,static/description/icon.png"
+                  groups="zalo_chatbot.group_readonly"
                   sequence="50"/>
 
         <menuitem id="menu_zalo_chatbot_inbox" name="Inbox"
@@ -58,6 +60,7 @@
 
         <menuitem id="menu_zalo_chatbot_config" name="Configuration"
                   parent="menu_zalo_chatbot_root"
+                  groups="zalo_chatbot.group_supervisor"
                   sequence="100"/>
 
         <menuitem id="menu_zalo_chatbot_bots" name="Chatbots"

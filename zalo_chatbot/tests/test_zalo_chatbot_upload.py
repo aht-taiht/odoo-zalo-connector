@@ -28,11 +28,21 @@ class TestUploadController(HttpCase):
             'chatbot_id': cls.bot.id,
             'external_user_id': 'user_up_001',
         })
+        # Uploading needs write access to the conversation (admin role on the bot).
+        cls.env['zalo.chatbot.member'].create({
+            'chatbot_id': cls.bot.id,
+            'user_id': cls.env.ref('base.user_admin').id,
+            'role': 'admin',
+        })
 
     def setUp(self):
         super().setUp()
         # Upload endpoint requires auth='user' — must be logged in.
         self.authenticate('admin', 'admin')
+
+    def _csrf(self):
+        import re
+        return re.search(r'csrf_token: "([^"]+)"', self.url_open('/odoo').text).group(1)
 
     def test_upload_image_creates_attachment(self):
         """Upload small PNG creates ir.attachment."""
@@ -42,7 +52,7 @@ class TestUploadController(HttpCase):
         )
         response = self.url_open(
             '/zalo/chatbot/upload',
-            data={'conversation_id': str(self.conv.id)},
+            data={'conversation_id': str(self.conv.id), 'csrf_token': self._csrf()},
             files=[('file', ('test.png', png_data, 'image/png'))],
         )
         self.assertEqual(response.status_code, 200)
@@ -58,7 +68,7 @@ class TestUploadController(HttpCase):
         big_data = b'x' * (10 * 1024 * 1024 + 1)
         response = self.url_open(
             '/zalo/chatbot/upload',
-            data={'conversation_id': str(self.conv.id)},
+            data={'conversation_id': str(self.conv.id), 'csrf_token': self._csrf()},
             files=[('file', ('big.bin', big_data, 'application/pdf'))],
         )
         self.assertEqual(response.status_code, 413)

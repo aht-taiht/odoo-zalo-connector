@@ -59,10 +59,9 @@ export class ZaloChatbotComposer extends Component {
             const formData = new FormData();
             formData.append("conversation_id", convId);
             formData.append("file", file);
-            const response = await this.http.post("/zalo/chatbot/upload", formData, {
-                "Content-Type": "multipart/form-data",
-            });
-            const result = JSON.parse(response.data);
+            formData.append("csrf_token", odoo.csrf_token);
+            // http.post(route, params, readMethod="json") parses the JSON body.
+            const result = await this.http.post("/zalo/chatbot/upload", formData);
             if (result.error) {
                 this.notification.add(`Upload lỗi: ${result.error}`, { type: "danger" });
                 return;

@@ -12,8 +12,11 @@ Pattern:
 Spec: FRS §3.1 — ZaloChatbotService class
 """
 
+import ipaddress
 import logging
+import socket
 from typing import Optional, List
+from urllib.parse import urljoin, urlparse
 
 from markupsafe import Markup
 
@@ -78,7 +81,8 @@ class ZaloChatbotService:
             return member.role
 
         # 2. Check Group path (per-group) — fallback
-        user_group_ids = user.group_ids.ids
+        # all_group_ids: a team granted through an implied group counts too
+        user_group_ids = user.all_group_ids.ids
         if not user_group_ids:
             return None
 
@@ -351,7 +355,8 @@ class ZaloChatbotService:
                 'event_name': event_name,
                 'message_id': message_data.get('message_id'),
                 'message_type': 'photo',
-                'photo_url': message_data.get('photo_url'),
+                # Zalo sends ``photo_url``; older docs/examples use ``photo``.
+                'photo_url': message_data.get('photo_url') or message_data.get('photo'),
                 'photo_caption': message_data.get('caption', ''),
                 'author_type': 'external',
                 'external_user_id': external_user_id,
@@ -393,18 +398,30 @@ class ZaloChatbotService:
         self._push_incoming_message_bus(conv, message_data, event_name)
         return conv
 
+    def _notification_partners(self, conversation):
+        """Partners allowed to see this conversation in real time.
+
+        Bus notifications go to each person's own partner channel: a string
+        channel such as ``zalo_chatbot_<id>`` can be subscribed to by any
+        session and would leak message snippets.
+        """
+        users = self.get_eligible_agents() | conversation.sudo().assigned_agent_id
+        return users.filtered('active').partner_id
+
     def _push_incoming_message_bus(self, conversation, message_data, event_name):
         """Push notification lên bus.bus cho OWL UI realtime."""
         try:
-            channel = f'zalo_chatbot_{self.chatbot.id}'
             payload = {
                 'event': 'incoming_message',
+                'chatbot_id': self.chatbot.id,
                 'conversation_id': conversation.id,
                 'message_id': message_data.get('message_id'),
                 'event_name': event_name,
                 'snippet': (message_data.get('text') or '')[:100],
             }
-            self.env['bus.bus'].sudo()._sendone(channel, 'notification', payload)
+            Bus = self.env['bus.bus'].sudo()
+            for partner in self._notification_partners(conversation):
+                Bus._sendone(partner, 'zalo_chatbot/notification', payload)
         except Exception as e:
             _logger.warning(
                 "Failed to push bus notification for bot %s: %s", self.chatbot.id, e
@@ -574,6 +591,9 @@ class ZaloChatbotService:
             prefix = 'sticker'
         else:
             return []
+        if not self._is_safe_media_url(url):
+            _logger.warning("Zalo media URL refused (not public https): %s", url)
+            return []
 
         try:
             import requests as _req
@@ -585,7 +605,16 @@ class ZaloChatbotService:
             return []
 
         try:
-            resp = _req.get(url, timeout=10)
+            # Follow CDN redirects by hand so every hop passes the same check.
+            for _hop in range(4):
+                resp = _req.get(url, timeout=10, allow_redirects=False)
+                location = resp.headers.get('Location') if resp.status_code in (301, 302, 303, 307, 308) else None
+                if not location:
+                    break
+                url = urljoin(url, location)
+                if not self._is_safe_media_url(url):
+                    _logger.warning("Zalo media redirect refused: %s", url)
+                    return []
         except Exception as e:
             _logger.warning("Bug H: download Zalo image failed: %s | url=%s", e, url)
             return []
@@ -607,11 +636,16 @@ class ZaloChatbotService:
             ext = 'webp'
 
         try:
+            # Private, attached to the customer's Discuss channel: only its
+            # members (the agents) can open it. ``public`` would let anyone
+            # fetch /web/image/<id>.
+            channel = zalo_msg.conversation_id._mail_channel_id
             att = self.env['ir.attachment'].sudo().create({
                 'name': f"zalo_{prefix}_{zalo_msg.message_id or zalo_msg.id}.{ext}",
                 'mimetype': content_type,
                 'raw': resp.content,
-                'public': True,
+                'res_model': 'discuss.channel' if channel else False,
+                'res_id': channel.id if channel else 0,
             })
             _logger.info(
                 "Bug H: downloaded Zalo %s %d bytes → attachment %s",
@@ -621,6 +655,26 @@ class ZaloChatbotService:
         except Exception as e:
             _logger.exception("Bug H: failed to create ir.attachment: %s", e)
             return []
+
+    @staticmethod
+    def _is_safe_media_url(url):
+        """Only fetch https URLs whose host resolves to public addresses.
+
+        The URL comes from the webhook payload; without this check the server
+        could be made to fetch internal addresses (SSRF).
+        """
+        try:
+            parsed = urlparse(url)
+        except ValueError:
+            return False
+        if parsed.scheme != 'https' or not parsed.hostname:
+            return False
+        try:
+            infos = socket.getaddrinfo(parsed.hostname, parsed.port or 443, proto=socket.IPPROTO_TCP)
+        except (socket.gaierror, UnicodeError, ValueError):
+            return False
+        addresses = {info[4][0] for info in infos}
+        return bool(addresses) and all(ipaddress.ip_address(a).is_global for a in addresses)
 
     def _mirror_inbound_to_mail_message(self, conversation, zalo_msg, message_data):
         """Mirror zalo.message sang mail.message thông qua discuss.channel.
