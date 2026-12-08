@@ -119,17 +119,47 @@
 
 <section class="oe_container oe_dark">
     <div class="oe_row oe_spaced">
+        <h2 class="oe_slogan">Setup</h2>
+        <div class="oe_span12">
+            <ol style="max-width:860px; margin:0 auto;">
+                <li><b>Create the bot on Zalo.</b> In the Zalo app, open the Official Account
+                    <b>Zalo Bot Manager</b> and tap <b>Tạo bot</b> (Create bot) in its chat menu. Give the bot a
+                    name starting with &ldquo;Bot&rdquo; (for example <i>Bot MyShop</i>) and confirm: Zalo sends
+                    you the bot's details and its <b>Bot Token</b> in a chat message. Zalo's guide:
+                    <a href="https://bot.zapps.me/docs/create-bot/">Tạo Bot</a>.</li>
+                <li><b>Add it in Odoo.</b> In <i>Zalo Chatbot &rsaquo; Configuration &rsaquo; Chatbots</i>, create
+                    a bot of type <i>Bot Cá Nhân (Personal Bot)</i>, paste the token on the <i>Credentials</i> tab
+                    and choose a secret of 8 to 256 characters on the <i>Webhook</i> tab. <b>Test Connection</b>
+                    shows the bot's details when the token is right.</li>
+                <li><b>Register the webhook.</b> Click <b>Register Webhook</b>. Zalo then delivers messages to
+                    <code>https://&lt;your Odoo&gt;/zalo/chatbot/webhook/&lt;bot id&gt;</code>, built from Odoo's
+                    <code>web.base.url</code>. It must be a public HTTPS address: Zalo refuses localhost and
+                    private IPs.</li>
+                <li><b>Give your team a role.</b> On the <i>Access Control</i> tab, add the users or groups who
+                    answer this bot, each with a role. With the Job Queue runner running (see below), messages
+                    sent to your bot now appear in the Inbox.</li>
+            </ol>
+            <p style="max-width:860px; margin:18px auto 0;">
+                Not to be confused with the <b>Zalo Chatbot</b> feature of Official Accounts, the scripted
+                auto-replies set up in oa.zalo.me
+                (<a href="https://oa.zalo.me/home/documents/vie/guides/huong-dan-su-dung-zalo-chatbot">Zalo's
+                guide</a>): it runs inside your OA, and this app does not connect to it.
+            </p>
+        </div>
+    </div>
+</section>
+
+<section class="oe_container">
+    <div class="oe_row oe_spaced">
         <h2 class="oe_slogan">Good to know</h2>
         <div class="oe_span12">
             <ul style="max-width:860px; margin:0 auto;">
-                <li>Works with bots of the <b>Zalo Bot Platform</b> (created at bot.zapps.me). Zalo Official
-                    Account (OA) bots are not supported yet.</li>
+                <li>Works with bots of the <b>Zalo Bot Platform</b> (see Setup). Bots of a Zalo Official
+                    Account (OA) are not supported yet.</li>
                 <li>Incoming messages are processed as background jobs by
                     <a href="https://apps.odoo.com/apps/modules/19.0/queue_job">Job Queue</a> (OCA): its job
                     runner must be running (<code>server_wide_modules = web,queue_job</code> and workers),
                     otherwise messages wait in the queue.</li>
-                <li>Your Odoo must be reachable over HTTPS for Zalo to deliver messages. After entering the
-                    bot token and a webhook secret, click <b>Register Webhook</b> on the bot.</li>
                 <li>The interface is mostly in Vietnamese, with some labels in English. Works on Odoo 19
                     Community and Enterprise.</li>
                 <li>Also from us: <a href="https://apps.odoo.com/apps/modules/19.0/zalo_sso">Zalo SSO Login</a>,

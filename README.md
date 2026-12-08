@@ -15,11 +15,17 @@ Store page: <https://apps.odoo.com/apps/modules/19.0/zalo_chatbot> · Related: [
    `server_wide_modules = web,queue_job` and `workers > 0` in the Odoo configuration.
    Incoming webhooks are processed as jobs; without the runner they wait in the queue.
 2. Install `zalo_chatbot`. The administrator gets the *Zalo Chatbot / Admin* group.
-3. Create a bot at <https://bot.zapps.me>, then in *Zalo Chatbot → Configuration → Chatbots*:
-   bot token, a webhook secret (8–256 characters), the people or groups who work on it, and
-   **Register Webhook**. Odoo must be reachable over HTTPS (`web.base.url`).
+3. Create the bot on Zalo ([Zalo's guide](https://bot.zapps.me/docs/create-bot/)): in the Zalo app,
+   open the Official Account *Zalo Bot Manager*, tap *Tạo bot* in its chat menu and name the bot with
+   the "Bot" prefix. Zalo sends the **Bot Token** in a chat message.
+4. In *Zalo Chatbot → Configuration → Chatbots*, create a *Personal Bot*: bot token, a webhook secret
+   (8–256 characters), the people or groups who work on it, then **Test Connection** and
+   **Register Webhook**. The webhook URL is built from `web.base.url` and must be public HTTPS:
+   Zalo refuses localhost and private IPs.
 
-Zalo Official Account (OA) bots are not supported yet.
+Zalo Official Account (OA) bots are not supported yet. The *Zalo Chatbot* feature of Official
+Accounts ([scripted auto-replies in oa.zalo.me](https://oa.zalo.me/home/documents/vie/guides/huong-dan-su-dung-zalo-chatbot))
+is a different tool; this module does not connect to it.
 
 ## Access model
 
