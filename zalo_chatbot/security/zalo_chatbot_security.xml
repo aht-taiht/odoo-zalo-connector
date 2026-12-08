@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="0">
+
+        <!-- ============================================== -->
+        <!-- Security Groups (Cycle 19)                    -->
+        <!-- Hierarchy: Admin > Supervisor > Agent > Readonly -->
+        <!-- ============================================== -->
+
+        <record id="module_category_zalo_chatbot" model="ir.module.category">
+            <field name="name">Zalo Chatbot</field>
+            <field name="description">Nhóm quyền cho Zalo Chatbot Management</field>
+            <field name="sequence">20</field>
+        </record>
+
+        <record id="group_readonly" model="res.groups">
+            <field name="name">Readonly</field>
+            <field name="comment">Chỉ xem conversation được assign.</field>
+            <field name="implied_ids" eval="[(4, ref('base.group_user'))]"/>
+        </record>
+
+        <record id="group_agent" model="res.groups">
+            <field name="name">Agent</field>
+            <field name="comment">Reply conversation. Thấy conv của mình + unassigned.</field>
+            <field name="implied_ids" eval="[(4, ref('group_readonly'))]"/>
+        </record>
+
+        <record id="group_supervisor" model="res.groups">
+            <field name="name">Supervisor</field>
+            <field name="comment">Oversee tất cả conversation. Có thể assign.</field>
+            <field name="implied_ids" eval="[(4, ref('group_agent'))]"/>
+        </record>
+
+        <record id="group_admin" model="res.groups">
+            <field name="name">Admin</field>
+            <field name="comment">Full quyền config + manage.</field>
+            <field name="implied_ids" eval="[(4, ref('group_supervisor'))]"/>
+        </record>
+
+        <!-- ============================================== -->
+        <!-- Record Rules (Cycle 19 + 23)                   -->
+        <!-- Apply cho zalo.conversation                    -->
+        <!-- ============================================== -->
+
+        <!-- Agent rule: phải là member của bot VÀ (conv assigned mình HOẶC unassigned) -->
+        <record id="rule_conversation_agent" model="ir.rule">
+            <field name="name">Conversation: Agent xem conv của mình + unassigned</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[
+                ('chatbot_id.member_ids.user_id', '=', user.id),
+                '|',
+                ('assigned_agent_id', '=', user.id),
+                ('assigned_agent_id', '=', False)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_agent'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Cycle 23: Group-access rule — user thuộc group có access vào bot
+             (qua zalo.chatbot.group.access) → thấy tất cả conv của bot đó.
+             Odoo 19: dùng user.groups_id (replaces deprecated res.groups.users) -->
+        <record id="rule_conversation_group_access" model="ir.rule">
+            <field name="name">Conversation: Group access xem conv của bot</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[
+                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids),
+                ('chatbot_id.access_group_ids.active', '=', True)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_agent'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Readonly rule: chỉ thấy conv assigned cho mình (KHÔNG unassigned) -->
+        <record id="rule_conversation_readonly" model="ir.rule">
+            <field name="name">Conversation: Readonly xem conv assigned mình</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[
+                '|',
+                '&amp;',
+                ('chatbot_id.member_ids.user_id', '=', user.id),
+                ('assigned_agent_id', '=', user.id),
+                '&amp;',
+                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids),
+                ('assigned_agent_id', '=', user.id)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Cycle 23: Supervisor rule — thấy tất cả conv của bot accessible
+             (member path + group access path) -->
+        <record id="rule_conversation_supervisor" model="ir.rule">
+            <field name="name">Conversation: Supervisor xem tất cả conv của bot accessible</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[
+                '|',
+                ('chatbot_id.member_ids.user_id', '=', user.id),
+                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_supervisor'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
+        <!-- Cycle 23: Admin rule — full access (FRS §6.2: [(1, '=', 1)])
+             Kết hợp với multi-company để không leak data giữa companies -->
+        <record id="rule_conversation_admin" model="ir.rule">
+            <field name="name">Conversation: Admin full access (trong company)</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('group_admin'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+        <!-- Multi-company rule — chỉ enforce cho create/unlink operations.
+             KHÔNG có perm_read/perm_write để tránh union với agent/supervisor rule.
+             (C24 fix: read/write access do agent/supervisor/admin rules control) -->
+        <record id="rule_conversation_company" model="ir.rule">
+            <field name="name">Conversation: Multi-company (create/unlink only)</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('base.group_user'))]"/>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="True"/>
+        </record>
+
+    </data>
+</odoo>
+

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ====================================================== -->
+    <!-- Chatbot Form View (Cycle 23)                       -->
+    <!-- ====================================================== -->
+    <record id="view_zalo_chatbot_form" model="ir.ui.view">
+        <field name="name">zalo.chatbot.form</field>
+        <field name="model">zalo.chatbot</field>
+        <field name="arch" type="xml">
+            <form string="Zalo Chatbot">
+                <header>
+                    <button name="action_register_webhook" string="Register Webhook"
+                            type="object" class="btn-primary"
+                            invisible="not id"/>
+                    <button name="action_test_connection" string="Test Connection"
+                            type="object" class="btn-secondary"
+                            invisible="not id"/>
+                    <field name="state" widget="statusbar"
+                           statusbar_visible="draft,active,expired,error"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="name"/>
+                            <field name="type" widget="radio"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="active"/>
+                            <field name="auto_assign_mode"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Credentials" name="credentials">
+                            <group invisible="type != 'personal'">
+                                <field name="bot_token" password="True"/>
+                            </group>
+                            <group invisible="type != 'oa'">
+                                <field name="app_id"/>
+                                <field name="secret_key" password="True"/>
+                                <field name="oa_id"/>
+                                <field name="access_token" password="True" readonly="1"/>
+                                <field name="refresh_token" password="True" readonly="1"/>
+                                <field name="token_expire_at" readonly="1"/>
+                            </group>
+                        </page>
+                        <page string="Webhook" name="webhook">
+                            <group>
+                                <field name="webhook_url" readonly="1"/>
+                                <field name="webhook_secret" password="True"/>
+                                <field name="webhook_registered_at" readonly="1"/>
+                            </group>
+                        </page>
+                        <page string="Access Control" name="access">
+                            <field name="member_ids">
+                                <list editable="bottom">
+                                    <field name="user_id"/>
+                                    <field name="role" widget="selection"/>
+                                    <field name="active" widget="boolean_toggle"/>
+                                </list>
+                            </field>
+                            <separator string="Group Access"/>
+                            <field name="access_group_ids">
+                                <list editable="bottom">
+                                    <field name="group_id"/>
+                                    <field name="role" widget="selection"/>
+                                    <field name="active" widget="boolean_toggle"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Inbox" name="inbox">
+                            <field name="id" invisible="1"/>
+                            <div class="o_inbox_container">
+                                <i>Open Inbox từ menu Zalo Chatbot → Inbox</i>
+                            </div>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="view_zalo_chatbot_tree" model="ir.ui.view">
+        <field name="name">zalo.chatbot.tree</field>
+        <field name="model">zalo.chatbot</field>
+        <field name="arch" type="xml">
+            <list string="Zalo Chatbots">
+                <field name="name"/>
+                <field name="type"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'active'"
+                       decoration-danger="state == 'error' or state == 'expired'"
+                       decoration-muted="state == 'draft'"/>
+                <field name="active" widget="boolean_toggle"/>
+                <field name="auto_assign_mode"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+</odoo>

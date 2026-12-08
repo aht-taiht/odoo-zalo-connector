@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ====================================================== -->
+    <!-- Message List View (Cycle 36 polish)                 -->
+    <!-- Spec: FRS §2.5 zalo.message model                   -->
+    <!-- ====================================================== -->
+    <record id="view_zalo_message_tree" model="ir.ui.view">
+        <field name="name">zalo.message.tree</field>
+        <field name="model">zalo.message</field>
+        <field name="arch" type="xml">
+            <list string="Messages">
+                <field name="sent_at" string="Thời gian" widget="datetime"/>
+                <field name="conversation_id" string="Conversation"/>
+                <field name="direction" string="Chiều"/>
+                <field name="message_type" string="Loại"/>
+                <field name="author_type" string="Tác giả"/>
+                <field name="state" string="Trạng thái" widget="badge"
+                       decoration-success="state == 'sent'"
+                       decoration-info="state == 'pending'"
+                       decoration-danger="state == 'failed'"
+                       decoration-muted="state == 'skipped'"/>
+                <field name="text_content" string="Nội dung"/>
+            </list>
+        </field>
+    </record>
+</odoo>

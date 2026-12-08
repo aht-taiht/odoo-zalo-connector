@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Action: Open Chatbots -->
+        <record id="action_zalo_chatbot" model="ir.actions.act_window">
+            <field name="name">Zalo Chatbots</field>
+            <field name="res_model">zalo.chatbot</field>
+            <field name="view_mode">list,form</field>
+        </record>
+
+        <!-- Action: Open Conversations Inbox -->
+        <record id="action_zalo_conversation_inbox" model="ir.actions.act_window">
+            <field name="name">Inbox</field>
+            <field name="res_model">zalo.conversation</field>
+            <field name="view_mode">kanban,list,form</field>
+            <field name="context">{'search_default_state_open': 1}</field>
+        </record>
+
+        <!-- Action: Open Conversations (all) -->
+        <record id="action_zalo_conversation" model="ir.actions.act_window">
+            <field name="name">Conversations</field>
+            <field name="res_model">zalo.conversation</field>
+            <field name="view_mode">list,form</field>
+        </record>
+
+        <!-- Action: Open Messages (audit) -->
+        <record id="action_zalo_message" model="ir.actions.act_window">
+            <field name="name">Messages</field>
+            <field name="res_model">zalo.message</field>
+            <field name="view_mode">list,form</field>
+        </record>
+
+        <!-- Action: Open Audit Log -->
+        <record id="action_zalo_audit" model="ir.actions.act_window">
+            <field name="name">Audit Log</field>
+            <field name="res_model">zalo.chatbot.audit</field>
+            <field name="view_mode">list,form</field>
+        </record>
+
+        <!-- Menu Structure -->
+        <menuitem id="menu_zalo_chatbot_root" name="Zalo Chatbot"
+                  sequence="50"/>
+
+        <menuitem id="menu_zalo_chatbot_inbox" name="Inbox"
+                  parent="menu_zalo_chatbot_root"
+                  action="action_zalo_conversation_inbox"
+                  sequence="10"/>
+
+        <menuitem id="menu_zalo_chatbot_conversations" name="Conversations"
+                  parent="menu_zalo_chatbot_root"
+                  action="action_zalo_conversation"
+                  sequence="20"/>
+
+        <menuitem id="menu_zalo_chatbot_messages" name="Messages"
+                  parent="menu_zalo_chatbot_root"
+                  action="action_zalo_message"
+                  sequence="30"/>
+
+        <menuitem id="menu_zalo_chatbot_config" name="Configuration"
+                  parent="menu_zalo_chatbot_root"
+                  sequence="100"/>
+
+        <menuitem id="menu_zalo_chatbot_bots" name="Chatbots"
+                  parent="menu_zalo_chatbot_config"
+                  action="action_zalo_chatbot"
+                  sequence="10"/>
+
+        <menuitem id="menu_zalo_chatbot_audit" name="Audit Log"
+                  parent="menu_zalo_chatbot_config"
+                  action="action_zalo_audit"
+                  sequence="20"/>
+    </data>
+</odoo>

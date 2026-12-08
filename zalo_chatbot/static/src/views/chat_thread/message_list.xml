@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="zalo_chatbot.MessageList" owl="1">
+        <div class="o_message_list h-100">
+            <t t-if="isEmpty">
+                <div class="text-center text-muted p-3">
+                    <i>Chưa có tin nhắn nào</i>
+                </div>
+            </t>
+            <t t-else="">
+                <t t-foreach="props.messages" t-as="msg" t-key="msg.id">
+                    <div t-attf-class="o_message d-flex mb-2 {{ msg.direction === 'incoming' ? 'justify-content-start' : 'justify-content-end' }}">
+                        <div t-attf-class="o_message_bubble p-2 rounded {{ msg.direction === 'incoming' ? 'bg-light' : 'bg-primary text-white' }}"
+                             style="max-width: 70%;">
+                            <t t-if="msg.message_type === 'text'">
+                                <t t-esc="msg.text_content || ''"/>
+                            </t>
+                            <t t-elif="msg.is_protected_content">
+                                <i class="fa fa-shield"/> Protected user (content masked)
+                            </t>
+                            <t t-elif="msg.state === 'failed'">
+                                <i class="fa fa-exclamation-triangle text-danger"/> Gửi thất bại
+                            </t>
+                            <t t-if="hasAttachments(msg)">
+                                <ZaloChatbotAttachmentList
+                                    attachments="msg.attachment_ids"
+                                    readonly="true"
+                                />
+                            </t>
+                            <div class="small mt-1 opacity-75">
+                                <t t-if="msg.direction === 'outgoing'">
+                                    <t t-if="msg.state === 'sent'">✓</t>
+                                    <t t-elif="msg.state === 'failed'">✗</t>
+                                </t>
+                            </div>
+                        </div>
+                    </div>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>

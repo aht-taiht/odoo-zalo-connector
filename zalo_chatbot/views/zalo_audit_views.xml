@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ====================================================== -->
+    <!-- Audit Log List View (Cycle 36 polish)               -->
+    <!-- Spec: FRS §2.6 audit log model                      -->
+    <!-- ====================================================== -->
+    <record id="view_zalo_audit_log_tree" model="ir.ui.view">
+        <field name="name">zalo.chatbot.audit.tree</field>
+        <field name="model">zalo.chatbot.audit</field>
+        <field name="arch" type="xml">
+            <list string="Audit Log" decoration-muted="actor_type=='system'" create="0">
+                <field name="created_at" string="Thời gian" widget="datetime"/>
+                <field name="action" string="Hành động" widget="badge"
+                       decoration-info="action in ('message_sent', 'config_created', 'webhook_registered')"
+                       decoration-warning="action in ('message_failed', 'permission_changed')"
+                       decoration-success="action == 'message_received'"/>
+                <field name="actor_id" string="Người thực hiện" optional="show"/>
+                <field name="actor_type" string="Loại" optional="show"
+                       widget="badge"
+                       decoration-info="actor_type=='webhook'"
+                       decoration-warning="actor_type=='system'"/>
+                <field name="chatbot_id" string="Chatbot" optional="show"/>
+                <field name="conversation_id" string="Conversation" optional="show"/>
+                <field name="details" string="Chi tiết" optional="show"/>
+            </list>
+        </field>
+    </record>
+</odoo>

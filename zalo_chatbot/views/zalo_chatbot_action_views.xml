@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!--
+        Cycle 39: Client Action cho OWL chat thread page.
+        Action này gọi OWL component `ZaloChatbotChatThreadAction` đã register
+        trong `client_actions` registry (static/src/views/chat_thread_page/).
+        URL: /web#action=zalo_chatbot.chat_thread&conversation_id=1
+    -->
+    <record id="action_zalo_chatbot_chat_thread" model="ir.actions.client">
+        <field name="name">Chat Thread</field>
+        <field name="tag">zalo_chatbot_chat_thread</field>
+        <field name="target">fullscreen</field>
+        <field name="context">{'conversation_id': 0}</field>
+    </record>
+</odoo>

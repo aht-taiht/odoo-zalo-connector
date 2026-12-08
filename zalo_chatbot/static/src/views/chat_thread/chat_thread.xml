@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="zalo_chatbot.ChatThread" owl="1">
+        <div class="o_zalo_chatbot_thread d-flex flex-column h-100">
+            <!-- Header -->
+            <div t-if="state.conversation" class="o_thread_header p-2 border-bottom">
+                <strong>
+                    <t t-esc="state.conversation?.external_user_name || state.conversation?.name || ''"/>
+                </strong>
+                <span t-if="state.conversation?.is_protected_user" class="badge badge-warning ml-2">Protected</span>
+            </div>
+
+            <!-- Messages (C19: delegated to <MessageList/>) -->
+            <div t-ref="thread" class="o_thread_messages flex-grow-1 p-2" style="overflow-y: auto; max-height: 60vh;">
+                <ZaloChatbotMessageList
+                    messages="state.messages"
+                    isProtected="state.conversation?.is_protected_user || false"
+                />
+            </div>
+
+            <!-- Input (C19: delegated to <Composer/>) -->
+            <ZaloChatbotComposer
+                thread="state.conversation"
+                onSendMessage.bind="sendViaComposer"
+            />
+        </div>
+    </t>
+</templates>

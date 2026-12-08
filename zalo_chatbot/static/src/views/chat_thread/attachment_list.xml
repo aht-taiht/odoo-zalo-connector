@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="zalo_chatbot.AttachmentList" owl="1">
+        <div class="o_attachment_list d-flex flex-wrap gap-1 mt-1">
+            <t t-foreach="props.attachments" t-as="att" t-key="att.id">
+                <t t-if="isImage(att.mimetype)">
+                    <a t-att-href="att.url" target="_blank">
+                        <img t-att-src="att.url"
+                             t-att-alt="att.name"
+                             class="o_attachment_image img-thumbnail"
+                             style="max-height: 150px; max-width: 200px;"/>
+                    </a>
+                </t>
+                <t t-else="">
+                    <a t-att-href="att.url"
+                       t-att-download="att.name"
+                       class="o_attachment_file badge bg-light text-dark border d-inline-flex align-items-center gap-1 p-2">
+                        <i class="fa fa-file"/>
+                        <span t-esc="att.name"/>
+                    </a>
+                </t>
+            </t>
+        </div>
+    </t>
+</templates>

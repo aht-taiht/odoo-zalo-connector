@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="zalo_chatbot.ChatThreadField" owl="1">
+        <div class="o_zalo_chatbot_thread_field h-100">
+            <ZaloChatbotChatThread t-props="{ conversationId: props.record.resId }"/>
+        </div>
+    </t>
+</templates>

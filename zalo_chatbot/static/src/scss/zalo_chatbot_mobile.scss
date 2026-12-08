@@ -1,0 +1,59 @@
+/* Zalo Chatbot - Mobile Responsive SCSS */
+/* Cycle 28: TDD - FRS §5 mobile responsive */
+
+/* ===== Mobile breakpoint (max-width: 768px) ===== */
+@media (max-width: 768px) {
+    /* Stack columns vertically */
+    .o_zalo_chatbot_thread .o_thread_messages {
+        max-height: 50vh !important;
+    }
+
+    /* Larger touch targets */
+    .o_zalo_chatbot_thread .o_thread_input textarea {
+        font-size: 16px; /* Tránh zoom iOS */
+    }
+
+    .o_zalo_chatbot_thread .o_thread_input button {
+        min-width: 48px;
+        min-height: 48px;
+    }
+
+    /* Compact kanban cards */
+    .o_kanban_view .o_kanban_card {
+        padding: 0.5rem !important;
+    }
+
+    /* Hide less important columns in list view */
+    .o_list_view th.o_column_sortable[data-name="last_message_preview"] {
+        display: none;
+    }
+}
+
+/* ===== Tablet (769px - 1024px) ===== */
+@media (min-width: 769px) and (max-width: 1024px) {
+    .o_kanban_view .o_kanban_card {
+        padding: 0.75rem !important;
+    }
+}
+
+/* ===== Protected user styling ===== */
+.o_zalo_protected {
+    border-left: 3px solid #f0a000 !important;
+    background: #fff8e1 !important;
+}
+
+/* ===== Chat thread styling ===== */
+.o_zalo_chatbot_thread {
+    .o_message_bubble {
+        border-radius: 12px;
+        word-wrap: break-word;
+    }
+
+    .o_message.outgoing .o_message_bubble {
+        border-bottom-right-radius: 4px;
+    }
+
+    .o_message.incoming .o_message_bubble {
+        border-bottom-left-radius: 4px;
+    }
+}

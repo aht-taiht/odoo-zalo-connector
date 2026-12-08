@@ -1,0 +1,1107 @@
+# -*- coding: utf-8 -*-
+"""Model zalo.conversation — mỗi thread chat với 1 external user.
+
+TDD Cycles 5-6: Implement minimum để pass tests.
+
+Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.4
+"""
+
+import logging
+
+from markupsafe import Markup, escape
+
+from odoo import models, fields, api, _
+from odoo.exceptions import AccessDenied
+
+_logger = logging.getLogger(__name__)
+
+
+class ZaloConversation(models.Model):
+    _name = 'zalo.conversation'
+    _description = 'Zalo Chatbot Conversation'
+    _order = 'last_message_at desc, id desc'
+    _rec_name = 'name'
+
+    name = fields.Char(
+        string='Tên cuộc hội thoại',
+        compute='_compute_name',
+        store=True,
+        readonly=False,
+    )
+
+    chatbot_id = fields.Many2one(
+        'zalo.chatbot',
+        string='Chatbot',
+        required=True,
+        ondelete='cascade',
+        index=True,
+    )
+
+    # ===== External user info =====
+    external_user_id = fields.Char(
+        string='Zalo User ID',
+        required=False,
+        index=True,
+        help='Zalo user ID từ webhook (from.id). Optional để cho phép tạo '
+             'conv placeholder trước khi nhận webhook; create() sẽ skip '
+             'auto-create discuss.channel nếu thiếu external_user_id.',
+    )
+    external_user_name = fields.Char(
+        string='Tên hiển thị',
+        help='Tên hiển thị từ Zalo',
+    )
+    external_user_avatar = fields.Char(string='Avatar URL')
+    external_user_phone = fields.Char(string='Số điện thoại')
+    partner_id = fields.Many2one(
+        'res.partner',
+        string='Liên hệ Odoo',
+        help='res.partner mapping với user Zalo (nếu có)',
+    )
+
+    # ===== State =====
+    state = fields.Selection(
+        selection=[
+            ('open', 'Open'),
+            ('assigned', 'Assigned'),
+            ('waiting', 'Waiting Customer'),
+            ('closed', 'Closed'),
+            ('archived', 'Archived'),
+        ],
+        string='Trạng thái',
+        default='open',
+        required=True,
+        index=True,
+    )
+    close_reason = fields.Selection([
+        ('resolved', 'Resolved'),
+        ('waiting_customer', 'Waiting Customer'),
+        ('spam', 'Spam'),
+        ('unreachable', 'Customer Unreachable'),
+        ('other', 'Other'),
+    ], string='Lý do đóng')
+    closed_at = fields.Datetime(string='Closed At')
+    closed_by = fields.Many2one('res.users', string='Closed By')
+
+    # ===== Assignment =====
+    assigned_agent_id = fields.Many2one(
+        'res.users',
+        string='Agent phụ trách',
+        index=True,
+    )
+    assigned_at = fields.Datetime(string='Assigned At')
+    assigned_by = fields.Many2one('res.users', string='Assigned By')
+
+    # ===== Activity =====
+    last_message_at = fields.Datetime(
+        string='Last Message',
+        default=fields.Datetime.now,
+        index=True,
+    )
+    last_message_preview = fields.Char(string='Last Message Preview')
+    last_message_direction = fields.Selection([
+        ('incoming', 'Incoming'),
+        ('outgoing', 'Outgoing'),
+    ], string='Last Direction')
+    unread_count = fields.Integer(
+        string='Unread',
+        default=0,
+    )
+
+    # ===== Customer info =====
+    is_protected_user = fields.Boolean(
+        string='Protected User',
+        help='User thuộc nhóm bảo vệ (NĐ13/2023/NĐ-CP)',
+    )
+    customer_priority = fields.Selection([
+        ('low', 'Low'),
+        ('normal', 'Normal'),
+        ('high', 'High'),
+        ('vip', 'VIP'),
+    ], string='Priority', default='normal')
+    customer_tags = fields.Many2many(
+        'res.partner.category',
+        string='Customer Tags',
+    )
+
+    # ===== Stats =====
+    message_count = fields.Integer(string='Message Count', default=0)
+    first_response_at = fields.Datetime(string='First Response At')
+    first_response_time_seconds = fields.Integer(
+        string='First Response Time (s)',
+    )
+    total_response_time_seconds = fields.Integer(
+        string='Total Response Time (s)',
+    )
+
+    # ===== Misc =====
+    active = fields.Boolean(string='Active', default=True)
+    company_id = fields.Many2one(
+        'res.company',
+        string='Công ty',
+        related='chatbot_id.company_id',
+        store=True,
+    )
+
+    # ===== Discuss channel mirror (Cycle 45 - Task 1) =====
+    # Odoo 19 đã đổi tên ``mail.channel`` thành ``discuss.channel``
+    # (xem ``odoo/addons/mail/models/discuss/discuss_channel.py``).
+    # Field này dùng để integrate zalo.conversation với Discuss UI
+    # và mirror zalo.message ↔ mail.message trong các task sau.
+    _mail_channel_id = fields.Many2one(
+        'discuss.channel',
+        string='Discuss Channel',
+        ondelete='set null',
+        help='Discuss channel tự động tạo cho conversation này. '
+             'Dùng để integrate với mail.message + Discuss UI.',
+    )
+
+    # ===== Linked Odoo user (Cycle 45d - Task 5) =====
+    linked_user_id = fields.Many2one(
+        'res.users',
+        string='Linked Odoo User',
+        compute='_compute_linked_user_id',
+        help='User Odoo đã đăng ký qua Zalo SSO với cùng Zalo ID. '
+             'Trống nếu chưa có Odoo account.',
+    )
+
+    # ===== CRUD (Cycle 45 - Task 1) =====
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        """Override create để auto-create discuss.channel cho mỗi conv.
+
+        Task 1 (Cycle 45d):
+        - Tạo discuss.channel với channel_type='group' cho mỗi conv mới.
+          Dùng 'group' (KHÔNG phải 'chat') vì:
+            1. 'chat' bị Odoo giới hạn CỨNG 2 member → không thể thêm agent
+               được assign vào (xem action_assign / B2).
+            2. 'chat' kích hoạt OdooBot tự động trả lời ("Sorry I'm sleepy...")
+               làm bẩn thread. 'group' không bị OdooBot can thiệp.
+        - Channel có admin partner làm member khởi tạo; agent được thêm khi
+          action_assign (conv do agent tự claim/được assign sau).
+        - Bypass subscribe follow vì ta không muốn Odoo tự subscribe current user.
+        """
+        convs = super().create(vals_list)
+        Channel = self.env['discuss.channel']
+        for conv in convs:
+            if conv._mail_channel_id or not conv.external_user_id:
+                continue
+            channel = Channel.sudo().create({
+                'name': conv.external_user_name or f"Zalo {conv.external_user_id}",
+                'channel_type': 'group',
+                'description': f"Chat với Zalo user {conv.external_user_id}",
+                'channel_member_ids': [
+                    (0, 0, {
+                        'partner_id': self.env.ref('base.partner_admin').id,
+                    }),
+                ],
+            })
+            # sudo() cả write — khớp với sudo() ở channel.create() phía trên
+            # để tránh access error khi caller không phải admin (vd: portal user,
+            # test runner dùng env['base.user_demo']).
+            conv.sudo()._mail_channel_id = channel.id
+        return convs
+
+    # ===== Computed =====
+    @api.depends('external_user_name')
+    def _compute_name(self):
+        """Auto-generate name nếu chưa set."""
+        for r in self:
+            if not r.name:
+                r.name = r.external_user_name or f"User {r.external_user_id}"
+
+    @api.depends('external_user_id')
+    def _compute_linked_user_id(self):
+        """Tìm res.users đã SSO với cùng Zalo ID."""
+        for r in self:
+            r.linked_user_id = r._find_linked_odoo_user()
+
+    def _find_linked_odoo_user(self):
+        """Tìm res.users đã SSO với cùng Zalo ID. Trả về False nếu không có."""
+        self.ensure_one()
+        if not self.external_user_id:
+            return False
+        user = self.env['res.users'].sudo().search([
+            ('oauth_uid', '=', self.external_user_id),
+        ], limit=1)
+        return user or False
+
+    # ===== Service methods (Cycle 12) =====
+
+    def _check_user_access(self, operation='read'):
+        """Check permission cho operation trên conversation.
+
+        Cycle 12: TDD - implement minimum để pass tests.
+
+        Note: Tên method là `_check_user_access` (KHÔNG phải `_check_access`)
+        vì Odoo 19 ORM đã có internal `_check_access` ở base class.
+        Đặt tên giống sẽ SHADOW method gốc → gây TypeError.
+
+        Spec: FRS §6.1, §6.3
+        - admin/supervisor: full access
+        - agent: read+write conv của mình, read unassigned
+        - readonly: chỉ read conv của mình
+        - no access: từ chối tất cả
+
+        Args:
+            operation: 'read' / 'write' / 'assign'
+
+        Raises:
+            AccessDenied: nếu user không có quyền
+
+        Returns:
+            True nếu OK
+        """
+        user = self.env.user
+        for conv in self:
+            role = conv.chatbot_id._get_user_role(user)
+
+            # No access at all
+            if not role:
+                raise AccessDenied(
+                    _("Bạn không có quyền truy cập chatbot '%s'.") % conv.chatbot_id.name
+                )
+
+            # Admin / Supervisor: full access
+            if role in ('admin', 'supervisor'):
+                continue  # OK for all operations
+
+            # Readonly: chỉ read
+            if role == 'readonly':
+                if operation == 'read':
+                    continue
+                raise AccessDenied(
+                    _("Role Read-Only chỉ được xem, không thể %s.") % operation
+                )
+
+            # Agent: read+write conv của mình, read unassigned
+            if role == 'agent':
+                if operation == 'assign':
+                    raise AccessDenied(
+                        _("Chỉ Supervisor/Admin mới có quyền assign conversation.")
+                    )
+                if operation == 'read':
+                    # OK nếu assigned to mình hoặc unassigned
+                    if not conv.assigned_agent_id or conv.assigned_agent_id == user:
+                        continue
+                    raise AccessDenied(
+                        _("Bạn không phụ trách conversation này.")
+                    )
+                if operation == 'write':
+                    # OK chỉ khi assigned to mình
+                    if conv.assigned_agent_id == user:
+                        continue
+                    raise AccessDenied(
+                        _("Bạn chỉ có thể sửa conversation được assign cho mình.")
+                    )
+
+        return True
+
+    # ===== Action methods (Cycle 13) =====
+
+    def action_assign(self, agent):
+        """Assign conversation cho agent.
+
+        Cycle 13: TDD - implement minimum để pass tests.
+
+        Args:
+            agent: res.users record
+
+        Side effects:
+        - Set assigned_agent_id, assigned_at, assigned_by, state='assigned'
+        - Write audit log 'conversation_assigned'
+        """
+        # Permission check (dùng access model riêng, không phụ thuộc Odoo ACL)
+        self._check_user_access('assign')
+
+        for conv in self:
+            # Dùng sudo() cho write — đã authorize qua _check_user_access
+            # Odoo ACL chỉ là layer 1, layer 2 là chatbot access
+            conv.sudo().write({
+                'assigned_agent_id': agent.id,
+                'assigned_at': fields.Datetime.now(),
+                'assigned_by': self.env.user.id,
+                'state': 'assigned',
+            })
+
+            # Thêm agent vào discuss.channel để họ thấy DM trong Discuss và
+            # nhận thông báo (unread) cho các tin inbound tiếp theo. add_members
+            # idempotent — không thêm trùng nếu agent đã là member.
+            if conv._mail_channel_id and agent.partner_id:
+                conv._mail_channel_id.sudo().add_members(
+                    partner_ids=[agent.partner_id.id],
+                    post_joined_message=False,
+                )
+
+            # Audit log — cũng sudo vì user thường không có create quyền
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': conv.chatbot_id.id,
+                'conversation_id': conv.id,
+                'action': 'conversation_assigned',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"to_agent_id": {agent.id}}}',
+            })
+
+        return True
+
+    def action_close(self, reason='resolved'):
+        """Close conversation.
+
+        Args:
+            reason: 'resolved' / 'waiting_customer' / 'spam' / 'unreachable' / 'other'
+
+        Side effects:
+        - Set state='closed', close_reason, closed_at, closed_by
+        - Write audit log
+        """
+        # Permission check: agent của conv, supervisor, admin
+        self._check_user_access('write')
+
+        for conv in self:
+            conv.sudo().write({
+                'state': 'closed',
+                'close_reason': reason,
+                'closed_at': fields.Datetime.now(),
+                'closed_by': self.env.user.id,
+            })
+
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': conv.chatbot_id.id,
+                'conversation_id': conv.id,
+                'action': 'conversation_closed',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"reason": "{reason}"}}',
+            })
+
+        return True
+
+    def action_reopen(self):
+        """Reopen closed conversation.
+
+        Side effects:
+        - Set state='open', clear closed_at/closed_by/close_reason
+        - Write audit log
+        """
+        # Permission check: chỉ supervisor/admin
+        self._check_user_access('assign')
+
+        for conv in self:
+            conv.sudo().write({
+                'state': 'open',
+                'close_reason': False,
+                'closed_at': False,
+                'closed_by': False,
+            })
+
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': conv.chatbot_id.id,
+                'conversation_id': conv.id,
+                'action': 'conversation_reopened',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+            })
+
+        return True
+
+    _zalo_conv_unique_external = models.Constraint(
+        'UNIQUE(chatbot_id, external_user_id)',
+        'Mỗi external_user_id chỉ có 1 conversation trong 1 chatbot. '
+        'Dùng conversation cũ hoặc chọn chatbot khác.'
+    )
+
+    # ===== Outbound service (Cycle 15) =====
+
+    def action_send_text(self, text, attachment_ids=None):
+        """Send text message tới user qua Zalo API.
+
+        Cycle 15: TDD - implement minimum để pass tests.
+        Cycle 17 (C17): Thêm attachment_ids parameter (Design §3.3).
+
+        Flow:
+        1. Validate text (1-2000 ký tự)
+        2. Check user permission (write)
+        3. Phân loại attachment theo mimetype (image/* vs file)
+        4. Tạo zalo.message (state=pending, direction=outgoing)
+        5. Nếu có image attachment:
+           a. Gọi Zalo sendPhoto với URL Odoo /web/image/<id> + caption=text
+           b. Cập nhật zalo.message (message_type='photo', photo_url, caption)
+        6. Ngược lại: gọi Zalo sendMessage với text
+        7. On success: state=sent, set message_id từ response
+        8. On failure: state=failed, set error_code, error_message
+        9. Write audit log
+        10. Mirror sang mail.message qua channel.message_post()
+            (kèm attachment_ids nếu có)
+
+        Args:
+            text: 1-2000 ký tự
+            attachment_ids: list[int] | None — ir.attachment IDs (image/file)
+
+        Returns:
+            zalo.message record
+        """
+        # 1. Validate
+        if not (1 <= len(text) <= 2000):
+            from odoo.exceptions import ValidationError
+            raise ValidationError(
+                _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
+            )
+
+        # 2. Permission check
+        self._check_user_access('write')
+
+        # 3. Phân loại attachment theo mimetype
+        # C17: image/* → gọi sendPhoto (chọn image đầu tiên làm primary
+        # cho message Zalo chính). File (non-image) → chỉ mirror trong
+        # mail.message; KHÔNG gọi sendMessage riêng (Zalo sendMessage
+        # không hỗ trợ file attachment).
+        image_attachments = self.env['ir.attachment']
+        if attachment_ids:
+            attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
+            for att in attachments:
+                if (att.mimetype or '').startswith('image/'):
+                    image_attachments |= att
+
+        # 4. Get API service
+        api_service = self.chatbot_id._get_zalo_api_service()
+
+        # 5. Create message record (state=pending)
+        Message = self.env['zalo.message']
+        msg = Message.sudo().create({
+            'conversation_id': self.id,
+            'direction': 'outgoing',
+            'message_type': 'text',
+            'text_content': text,
+            'author_type': 'agent',
+            'agent_id': self.env.user.id,
+            'state': 'pending',
+        })
+
+        # 6. Gọi Zalo API — chọn sendPhoto (nếu có image) hoặc sendMessage
+        primary_image = image_attachments[:1]
+        if primary_image:
+            photo_url = self._get_photo_url_from_attachment(primary_image.id)
+            result = api_service.send_photo(
+                chat_id=self.external_user_id,
+                photo=photo_url,
+                caption=text,
+            )
+            # Update msg với photo info
+            msg.write({
+                'message_type': 'photo',
+                'photo_url': photo_url,
+                'photo_caption': text,
+            })
+        else:
+            result = api_service.send_message(
+                chat_id=self.external_user_id,
+                text=text,
+            )
+
+        # 7. Update state based on result
+        if result.get('ok'):
+            res = result.get('result', {})
+            msg.write({
+                'state': 'sent',
+                'message_id': res.get('message_id'),
+                'sent_at': fields.Datetime.now(),
+            })
+            # Audit: message_sent
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_sent',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"message_id": "{res.get("message_id")}"}}',
+            })
+            # C6 (Cycle 45d - Task 4): Mirror outgoing text sang mail.message
+            # thông qua discuss.channel.message_post() để hiện trong Discuss UI.
+            # C17: truyền attachment_ids nếu có (kể cả image + file).
+            # Skip nếu conv không có _mail_channel_id (vd: conv placeholder
+            # tạo với external_user_id rỗng — Task 1 branch).
+            #
+            # Bug F fix (2026-06-09): KHÔNG mirror back nếu được gọi từ
+            # discuss.channel handler (Bug E forward). Trong flow đó, tin GỐC
+            # đã ở channel rồi (chính là tin admin vừa gõ); nếu mirror lại sẽ
+            # tạo DUPLICATE message thứ 2 với subtype mt_note — UI hiển thị
+            # như "tin nhắn trống/note" bên dưới tin gốc.
+            # Cờ ``_zalo_skip_forward`` được set bởi handler discuss_channel
+            # khi nó call action_send_text() — vừa chống loop forward, vừa
+            # chống duplicate mirror.
+            from_discuss = self.env.context.get('_zalo_skip_forward')
+            if self._mail_channel_id and not from_discuss:
+                # Bug D fix (2026-06-08): Odoo 19 message_post() KHÔNG còn nhận
+                # kwarg ``body_is_html``. ``body`` phải là ``markupsafe.Markup``
+                # mới được coi là HTML đã safe; str raw sẽ bị sanitize và escape
+                # mọi tag (Discuss hiện "<p>text</p>" literal). ``escape(text)``
+                # đảm bảo XSS-safe trước khi wrap Markup.
+                body_html = Markup(f"<p>{escape(text)}</p>")
+                post_kwargs = {
+                    'body': body_html,
+                    'message_type': 'comment',
+                    'author_id': self.env.user.partner_id.id,
+                    'subtype_xmlid': 'mail.mt_note',
+                }
+                if attachment_ids:
+                    # Odoo 19 message_post yêu cầu list of IDs (không phải
+                    # commands tuple format). Xem mail_thread.message_post.
+                    post_kwargs['attachment_ids'] = list(attachment_ids)
+                mail_msg = self._mail_channel_id.sudo().with_context(
+                    mail_create_nosubscribe=True,
+                    _zalo_skip_forward=True,
+                ).message_post(**post_kwargs)
+                # NOTE: Do NOT re-target res_id/model to zalo.conversation.
+                # Discuss UI chỉ hiển thị messages với model='discuss.channel'.
+                # Re-targeting would HIDE messages from Discuss (bug fix).
+                # Link zalo.message → mail.message for cross-referencing
+                msg.sudo().mail_message_id = mail_msg.id
+            # C17 (C17-fix): Bus notify event='incoming_message' for own
+            # messages too (Design §3.3 point 3c) so OWL components in other
+            # tabs/devices see realtime updates when an agent sends.
+            # Use outgoing message_data shape compatible with inbound bus
+            # payload: text snippet, event_name='message.text.sent' marker
+            # so OWL thread refreshes consistently.
+            self.chatbot_id._push_incoming_message_bus(
+                self,
+                {
+                    'message_id': res.get('message_id'),
+                    'text': text,
+                    'event_name': 'message.text.sent',
+                },
+                'message.text.sent',
+            )
+        else:
+            # Failure
+            error_code = result.get('error_code', 0)
+            error_msg = result.get('description', 'Unknown error')
+            msg.write({
+                'state': 'failed',
+                'error_code': error_code,
+                'error_message': error_msg,
+            })
+            # Audit: message_failed
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_failed',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"error_code": {error_code}, "error": "{error_msg}"}}',
+            })
+
+        return msg
+
+    # ===== Button action (Cycle 23) =====
+
+    def action_claim(self):
+        """Agent tự claim conv unassigned cho mình.
+
+        Cycle 23: TDD - implement minimum cho button.
+
+        Side effects:
+        - Set assigned_agent_id = current user
+        - state = 'assigned'
+        - Audit log
+        """
+        for conv in self:
+            # Permission: agent phải có quyền read (và đang ở state=open)
+            if conv.state != 'open':
+                continue
+            if conv.assigned_agent_id:
+                continue
+
+            conv.sudo().write({
+                'assigned_agent_id': self.env.user.id,
+                'assigned_at': fields.Datetime.now(),
+                'state': 'assigned',
+            })
+
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': conv.chatbot_id.id,
+                'conversation_id': conv.id,
+                'action': 'conversation_claimed',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+            })
+
+        return True
+
+    # ===== Send Photo (Cycle 24a) =====
+
+    def action_send_photo(self, photo_url, caption=None):
+        """Send photo message tới user qua Zalo API.
+
+        Cycle 24: TDD - mirror của action_send_text.
+        Spec: FRS §3.1 (send_photo), §2.5 (zalo.message fields)
+
+        Args:
+            photo_url: URL ảnh (HTTPS, accessible từ Zalo server)
+            caption: Optional caption (1-2000 ký tự)
+
+        Returns:
+            zalo.message record
+        """
+        # 1. Permission check
+        self._check_user_access('write')
+
+        # 2. Get API service
+        api_service = self.chatbot_id._get_zalo_api_service()
+
+        # 3. Create message record (state=pending)
+        Message = self.env['zalo.message']
+        msg = Message.sudo().create({
+            'conversation_id': self.id,
+            'direction': 'outgoing',
+            'message_type': 'photo',
+            'photo_url': photo_url,
+            'photo_caption': caption or '',
+            'author_type': 'agent',
+            'agent_id': self.env.user.id,
+            'state': 'pending',
+        })
+
+        # 4. Call Zalo API
+        result = api_service.send_photo(
+            chat_id=self.external_user_id,
+            photo=photo_url,
+            caption=caption or '',
+        )
+
+        # 5. Update state based on result
+        if result.get('ok'):
+            res = result.get('result', {})
+            msg.write({
+                'state': 'sent',
+                'message_id': res.get('message_id'),
+                'sent_at': fields.Datetime.now(),
+            })
+            # Audit: message_sent
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_sent',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"message_id": "{res.get("message_id")}", "type": "photo"}}',
+            })
+        else:
+            error_code = result.get('error_code', 0)
+            error_msg = result.get('description', 'Unknown error')
+            msg.write({
+                'state': 'failed',
+                'error_code': error_code,
+                'error_message': error_msg,
+            })
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_failed',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"error_code": {error_code}}}',
+            })
+
+        return msg
+
+    # ===== Send Sticker (Cycle 24b) =====
+
+    def action_send_sticker(self, sticker_id):
+        """Send sticker message tới user.
+
+        Cycle 24: TDD.
+
+        Args:
+            sticker_id: Zalo sticker ID (từ stickers.zaloapp.com)
+
+        Returns:
+            zalo.message record
+        """
+        # 1. Permission check
+        self._check_user_access('write')
+
+        # 2. Get API service
+        api_service = self.chatbot_id._get_zalo_api_service()
+
+        # 3. Create message record
+        Message = self.env['zalo.message']
+        msg = Message.sudo().create({
+            'conversation_id': self.id,
+            'direction': 'outgoing',
+            'message_type': 'sticker',
+            'sticker_id': sticker_id,
+            'author_type': 'agent',
+            'agent_id': self.env.user.id,
+            'state': 'pending',
+        })
+
+        # 4. Call Zalo API
+        result = api_service.send_sticker(
+            chat_id=self.external_user_id,
+            sticker=sticker_id,
+        )
+
+        # 5. Update state
+        if result.get('ok'):
+            res = result.get('result', {})
+            msg.write({
+                'state': 'sent',
+                'message_id': res.get('message_id'),
+                'sent_at': fields.Datetime.now(),
+            })
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_sent',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"message_id": "{res.get("message_id")}", "type": "sticker"}}',
+            })
+        else:
+            error_code = result.get('error_code', 0)
+            error_msg = result.get('description', 'Unknown error')
+            msg.write({
+                'state': 'failed',
+                'error_code': error_code,
+                'error_message': error_msg,
+            })
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': self.chatbot_id.id,
+                'conversation_id': self.id,
+                'action': 'message_failed',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': f'{{"error_code": {error_code}}}',
+            })
+
+        return msg
+
+    # ===== OWL ClientAction (Cycle 39) =====
+
+    def action_open_chat_thread(self):
+        """Open OWL chat thread full-page via ClientAction.
+
+        Cycle 39: Tách riêng OWL component thành 1 ClientAction thay vì
+        integrate vào form view (cycle 38 fail do FormView lifecycle conflict).
+
+        Returns:
+            dict: ir.actions.client action reference
+        """
+        self.ensure_one()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'zalo_chatbot_chat_thread',
+            'name': f'Chat #{self.id}',
+            'target': 'fullscreen',
+            'context': {
+                'conversation_id': self.id,
+            },
+            'params': {
+                'conversation_id': self.id,
+            },
+        }
+
+    # ===== Bulk Actions (Cycle 31) =====
+
+    def action_bulk_assign(self, conversation_ids, agent_id):
+        """Assign nhiều conversations cho 1 agent.
+
+        Cycle 31: TDD.
+        Spec: FRS §5.1 "Bulk action (assign, close)"
+
+        Args:
+            conversation_ids: list of conversation IDs
+            agent_id: target agent user ID
+
+        Returns:
+            dict: {'assigned_count': int, 'failed_count': int}
+        """
+        conversations = self.browse(conversation_ids)
+        # Permission check (raises nếu không phải supervisor)
+        conversations._check_user_access('assign')
+
+        agent = self.env['res.users'].browse(agent_id)
+        assigned_count = 0
+        failed_count = 0
+        for conv in conversations:
+            try:
+                conv.action_assign(agent)
+                assigned_count += 1
+            except Exception:
+                failed_count += 1
+                _logger.warning(
+                    "Bulk assign failed for conv %s: skip", conv.id
+                )
+
+        return {
+            'assigned_count': assigned_count,
+            'failed_count': failed_count,
+        }
+
+    def action_bulk_close(self, conversation_ids, reason='resolved'):
+        """Close nhiều conversations với cùng reason.
+
+        Cycle 31: TDD.
+
+        Args:
+            conversation_ids: list of conversation IDs
+            reason: lý do đóng
+
+        Returns:
+            dict: {'closed_count': int, 'failed_count': int}
+        """
+        conversations = self.browse(conversation_ids)
+        # Permission check
+        conversations._check_user_access('write')
+
+        closed_count = 0
+        failed_count = 0
+        for conv in conversations:
+            try:
+                conv.action_close(reason=reason)
+                closed_count += 1
+            except Exception:
+                failed_count += 1
+                _logger.warning(
+                    "Bulk close failed for conv %s: skip", conv.id
+                )
+
+        return {
+            'closed_count': closed_count,
+            'failed_count': failed_count,
+        }
+
+    # ===== Dashboard (Cycle 29) =====
+
+    @api.model
+    def get_dashboard_count_by_state(self, chatbot_id):
+        """Count conversations theo state cho 1 chatbot.
+
+        Cycle 29: TDD.
+        Spec: FRS §5.1 Dashboard
+
+        Args:
+            chatbot_id: zalo.chatbot ID
+
+        Returns:
+            dict: {state: count, total: int}
+        """
+        Conversation = self.sudo()
+        result = {
+            'open': 0,
+            'assigned': 0,
+            'waiting': 0,
+            'closed': 0,
+            'archived': 0,
+            'total': 0,
+        }
+        for state in result.keys():
+            if state == 'total':
+                continue
+            result[state] = Conversation.search_count([
+                ('chatbot_id', '=', chatbot_id),
+                ('state', '=', state),
+            ])
+        result['total'] = sum(v for k, v in result.items() if k != 'total')
+        return result
+
+    @api.model
+    def get_dashboard_count_by_chatbot(self):
+        """Count conversations theo chatbot (user accessible)."""
+        user = self.env.user
+        accessible_bot_ids = user.zalo_chatbot_ids.ids
+
+        result = []
+        for bot in self.env['zalo.chatbot'].browse(accessible_bot_ids):
+            count = self.sudo().search_count([
+                ('chatbot_id', '=', bot.id),
+            ])
+            result.append({
+                'chatbot_id': bot.id,
+                'name': bot.name,
+                'count': count,
+            })
+        return result
+
+    @api.model
+    def get_dashboard_top_agents(self, chatbot_id, limit=10):
+        """Top agents theo số conv assigned/waiting."""
+        self.env.cr.execute("""
+            SELECT assigned_agent_id, COUNT(*) as cnt
+            FROM zalo_conversation
+            WHERE chatbot_id = %s
+              AND assigned_agent_id IS NOT NULL
+              AND state IN ('assigned', 'waiting')
+            GROUP BY assigned_agent_id
+            ORDER BY cnt DESC
+            LIMIT %s
+        """, (chatbot_id, limit))
+        rows = self.env.cr.fetchall()
+
+        return [
+            {'user_id': row[0], 'count': row[1]}
+            for row in rows
+        ]
+
+    @api.model
+    def get_dashboard_avg_response_time(self, chatbot_id):
+        """Avg first response time (seconds) cho 1 chatbot."""
+        self.env.cr.execute("""
+            SELECT
+                COALESCE(AVG(first_response_time_seconds), 0) as avg_sec,
+                COUNT(*) FILTER (WHERE first_response_time_seconds > 0) as total
+            FROM zalo_conversation
+            WHERE chatbot_id = %s
+        """, (chatbot_id,))
+        row = self.env.cr.fetchone()
+
+        return {
+            'avg_seconds': int(row[0]) if row[0] else 0,
+            'total_responses': row[1] or 0,
+        }
+
+    # ===== Supervisor Actions (Cycle 26) =====
+
+    def action_supervisor_view_all(self):
+        """Window action cho supervisor xem tất cả conv của bot accessible.
+
+        Cycle 26: TDD.
+        Spec: FRS §5.1 "Conversations (all)" menu
+        """
+        user = self.env.user
+        accessible_bot_ids = user.zalo_chatbot_ids.ids
+
+        return {
+            'type': 'ir.actions.act_window',
+            'name': _('All Conversations'),
+            'res_model': 'zalo.conversation',
+            'view_mode': 'list,form,kanban',
+            'domain': [('chatbot_id', 'in', accessible_bot_ids)],
+            'context': {'search_default_group_by_state': 1},
+            'help': _(
+                '<p class="o_view_nocontent_smiling_face">'
+                'Chưa có conversation nào.</p>'
+            ),
+        }
+
+    # ===== W1 Photo Workaround (Cycle 25) =====
+
+    def _get_photo_url_from_attachment(self, attachment_id):
+        """Generate URL kèm access_token cho Zalo Bot API từ ir.attachment.
+
+        Cycle 25: TDD - W1 workaround (FRS §8.5 W1).
+        Zalo sendPhoto chỉ nhận URL → host qua Odoo /web/image/<id>.
+
+        Defect C fix (2026-06-09): Server Zalo fetch URL ẨN DANH (không có
+        session Odoo). Attachment của Discuss/mail.message bị access-control nên
+        ``/web/image/<id>`` trả 403 → ảnh KHÔNG render dù sendPhoto ack
+        ``ok=true``. Phải cấp + append ``?access_token=<token>`` (route
+        ``/web/image`` validate token này qua ``ir.binary._find_record``) để
+        Zalo tải được ảnh mà không cần đăng nhập.
+
+        Args:
+            attachment_id: ir.attachment ID
+
+        Returns:
+            str: URL kèm token (vd: https://erp.example.com/web/image/123?access_token=ab…)
+        """
+        base_url = self.env['ir.config_parameter'].sudo().get_param(
+            'web.base.url', default='http://localhost:8069'
+        )
+        # generate_access_token() trả list[str] (1 token / record); idempotent:
+        # tái dùng token cũ nếu attachment đã có.
+        attachment = self.env['ir.attachment'].sudo().browse(attachment_id)
+        token = attachment.access_token or attachment.generate_access_token()[0]
+        return f"{base_url}/web/image/{attachment_id}?access_token={token}"
+
+    def action_send_photo_from_attachment(self, attachment_id, caption=None):
+        """Gửi ảnh từ ir.attachment qua Zalo (W1 workaround).
+
+        Cycle 25: TDD.
+        Spec: FRS §8.5 W1
+
+        Workflow:
+        1. Verify attachment tồn tại
+        2. Generate public URL qua _get_photo_url_from_attachment
+        3. Gọi action_send_photo() với URL đó
+
+        Args:
+            attachment_id: ir.attachment ID
+            caption: Optional caption
+
+        Returns:
+            zalo.message record
+        """
+        attachment = self.env['ir.attachment'].browse(attachment_id)
+        if not attachment.exists():
+            from odoo.exceptions import ValidationError
+            raise ValidationError(
+                _("Attachment ID %s không tồn tại.") % attachment_id
+            )
+
+        photo_url = self._get_photo_url_from_attachment(attachment.id)
+        return self.action_send_photo(photo_url, caption=caption)
+
+    # ===== Cron methods (Cycle 22) =====
+
+    @api.model
+    def _cron_archive_old(self):
+        """Cycle 22c: Archive conv đã đóng > retention_days (daily 2AM).
+
+        Spec: FRS §7.3.
+        Retention period configurable qua ir.config_parameter
+        `zalo_chatbot.closed_retention_days` (default 7 days).
+
+        Archive action:
+        - state = 'archived'
+        - active = False
+        """
+        # Get retention days from config (default 7)
+        retention_days = int(
+            self.env['ir.config_parameter'].sudo().get_param(
+                'zalo_chatbot.closed_retention_days', 7
+            )
+        )
+        cutoff = fields.Datetime.subtract(
+            fields.Datetime.now(), days=retention_days
+        )
+
+        old_convs = self.search([
+            ('state', '=', 'closed'),
+            ('closed_at', '<', cutoff),
+        ])
+        if old_convs:
+            old_convs.write({
+                'state': 'archived',
+                'active': False,
+            })
+            _logger.info(
+                "Archived %d old conversations (retention=%d days)",
+                len(old_convs), retention_days,
+            )
+
+    @api.model
+    def _cron_notify_stale_unassigned(self):
+        """Cycle 22d: Alert supervisor khi conv unassigned > 30 min (every 10 min).
+
+        Spec: FRS §7.4.
+        Threshold: 30 phút (configurable qua parameter nếu cần).
+        Action: notify tất cả supervisor/admin của chatbot.
+        """
+        threshold = fields.Datetime.subtract(
+            fields.Datetime.now(), minutes=30
+        )
+        stale = self.search([
+            ('state', '=', 'open'),
+            ('assigned_agent_id', '=', False),
+            ('create_date', '<', threshold),
+        ])
+
+        for conv in stale:
+            supervisors = conv.chatbot_id._get_supervisors()
+            for sup in supervisors:
+                sup._notify_channel(
+                    f"⚠️ Conv #{conv.id} chưa được assign > 30 phút",
+                    conv.partner_id.name or conv.external_user_name,
+                )

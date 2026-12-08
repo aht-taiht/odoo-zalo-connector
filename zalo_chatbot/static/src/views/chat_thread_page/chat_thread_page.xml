@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="zalo_chatbot.ChatThreadPage" owl="1">
+        <div class="o_zalo_chatbot_chat_thread_page d-flex flex-column h-100">
+            <!-- Toolbar -->
+            <div class="o_chat_thread_toolbar p-2 border-bottom d-flex align-items-center bg-light">
+                <button class="btn btn-sm btn-secondary me-2" t-on-click="onBack">
+                    <i class="fa fa-arrow-left"/> Quay lại
+                </button>
+                <h5 class="m-0">
+                    <i class="fa fa-comments text-primary"/> Chat Thread
+                    <small class="text-muted ms-2" t-if="conversationId">
+                        #<t t-esc="conversationId"/>
+                    </small>
+                </h5>
+            </div>
+
+            <!-- Main chat area -->
+            <div class="flex-grow-1">
+                <t t-if="conversationId">
+                    <ZaloChatbotChatThread conversationId="conversationId"/>
+                </t>
+                <t t-else="">
+                    <div class="alert alert-warning m-3">
+                        <i class="fa fa-exclamation-triangle"/>
+                        Không tìm thấy conversation_id trong context.
+                    </div>
+                </t>
+            </div>
+        </div>
+    </t>
+</templates>
