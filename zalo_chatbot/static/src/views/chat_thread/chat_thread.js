@@ -2,6 +2,7 @@
 
 import { Component, useState, useRef, onMounted, onWillUnmount } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
 import { ZaloChatbotComposer } from "@zalo_chatbot/views/chat_thread/composer";
 import { ZaloChatbotMessageList } from "@zalo_chatbot/views/chat_thread/message_list";
@@ -37,6 +38,7 @@ export class ZaloChatbotChatThread extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.busService = useService("bus_service");
+        this.dialog = useService("dialog");
 
         this.state = useState({
             conversation: null,
@@ -148,6 +150,30 @@ export class ZaloChatbotChatThread extends Component {
             this.notification.add("Gửi thất bại: " + e.message, { type: "danger" });
         }
         this.state.sending = false;
+    }
+
+    /**
+     * Called by <MessageList> for Supervisors and Admins (msg.can_delete).
+     * Zalo's Bot API cannot recall a message: only Odoo's copies go.
+     */
+    deleteMessage(msg) {
+        this.dialog.add(ConfirmationDialog, {
+            title: "Xoá tin nhắn khỏi Odoo",
+            body:
+                "Tin nhắn, file đính kèm và bản sao trong Discuss sẽ bị xoá khỏi Odoo, không khôi phục được. " +
+                "Zalo không cho bot thu hồi tin: tin vẫn còn trong Zalo của khách.",
+            confirmLabel: "Xoá",
+            confirmClass: "btn-danger",
+            confirm: async () => {
+                try {
+                    await this.orm.call("zalo.message", "action_delete_from_odoo", [[msg.id]]);
+                    await this.loadConversation();
+                } catch (e) {
+                    this.notification.add("Xoá thất bại: " + e.message, { type: "danger" });
+                }
+            },
+            cancel: () => {},
+        });
     }
 
     _scrollToBottom() {

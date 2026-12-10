@@ -49,11 +49,17 @@
                                     readonly="true"
                                 />
                             </t>
-                            <div class="small mt-1 opacity-75">
+                            <div class="small mt-1 opacity-75 d-flex align-items-center gap-2">
                                 <t t-if="msg.direction === 'outgoing'">
                                     <t t-if="msg.state === 'sent'">✓</t>
                                     <t t-elif="msg.state === 'failed'">✗</t>
                                 </t>
+                                <button t-if="msg.can_delete and props.onDeleteMessage" type="button"
+                                        class="btn btn-link btn-sm p-0 ms-auto text-reset o_zalo_delete_message"
+                                        title="Xoá khỏi Odoo" aria-label="Xoá khỏi Odoo"
+                                        t-on-click="() => props.onDeleteMessage(msg)">
+                                    <i class="fa fa-trash"/>
+                                </button>
                             </div>
                         </div>
                     </div>

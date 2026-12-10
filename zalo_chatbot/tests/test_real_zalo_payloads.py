@@ -23,8 +23,8 @@ from .test_security_hardening import _ZaloCase
 SERVICE_LOGGER = 'odoo.addons.zalo_chatbot.services.zalo_chatbot_service'
 
 
-@tagged('post_install', '-at_install', 'zalo_chatbot')
-class TestRealZaloPayloads(_ZaloCase):
+class RealPayloadMixin:
+    """Deliver webhooks shaped like the ones Zalo sent to bot A."""
 
     def _receive(self, event, message, fake=None):
         message = dict(message, **{
@@ -42,6 +42,10 @@ class TestRealZaloPayloads(_ZaloCase):
             'message_id': message_id, 'message_type': 'CHAT_PHOTO', 'caption': '',
             'photo_url': 'https://photo-stal-15.zdn.vn/no/jpg/f4a2/abc.jpg',
         }, fake)
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestRealZaloPayloads(RealPayloadMixin, _ZaloCase):
 
     def test_file_on_dlfl_cdn_is_stored(self):
         fake = _fake_get(b'\x89PNG' + b'1' * 400, 'image/png')

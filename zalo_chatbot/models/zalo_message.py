@@ -9,7 +9,10 @@ v1.1: state chỉ có 4 giá trị (pending/sent/failed/skipped) — bỏ delive
 vì Zalo Bot Platform không có webhook delivery report.
 """
 
-from odoo import models, fields, api
+import json
+
+from odoo import _, api, fields, models
+from odoo.exceptions import AccessDenied, AccessError
 
 
 class ZaloMessage(models.Model):
@@ -176,3 +179,76 @@ class ZaloMessage(models.Model):
                 })
 
         return records
+
+    def unlink(self):
+        """Odoo's copies of a message go with it: its files, the copy posted in
+        Discuss and the webhook payload kept by the job that processed it.
+
+        Zalo keeps its own copy: the Bot API cannot delete or recall a message.
+        """
+        messages = self.sudo()
+        attachments = messages.attachment_ids
+        mirrors = messages.mail_message_id
+        zalo_ids = [mid for mid in messages.mapped('message_id') if mid and len(mid) >= 8]
+        conversations = messages.conversation_id
+        result = super().unlink()
+        mirrors.exists().sudo().unlink()
+        attachments.exists().sudo().unlink()
+        self._forget_webhook_payloads(zalo_ids)
+        conversations.exists()._refresh_last_message()
+        return result
+
+    def _forget_webhook_payloads(self, zalo_ids):
+        """Delete the jobs whose payload carried these Zalo messages.
+
+        queue_job gives no group the right to delete jobs, hence sudo.
+        """
+        if not zalo_ids:
+            return
+        Job = self.env['queue.job'].sudo()
+        for zalo_id in zalo_ids:
+            jobs = Job.search([
+                ('model_name', '=', 'zalo.chatbot'),
+                ('method_name', '=', 'process_incoming'),
+                ('args', 'ilike', zalo_id),
+            ])
+            # ilike matches substrings: keep the jobs of other messages.
+            jobs.filtered(lambda job: self._job_message_id(job) == zalo_id).unlink()
+        self.env['zalo.message.detail'].sudo().search([('zalo_message_id', 'in', zalo_ids)]).unlink()
+
+    @staticmethod
+    def _job_message_id(job):
+        """Zalo message id in the webhook payload a job was given."""
+        payload = (job.args or [None])[0]
+        if not isinstance(payload, dict):
+            return None
+        inner = payload['result'] if isinstance(payload.get('result'), dict) else payload
+        return (inner.get('message') or {}).get('message_id')
+
+    def action_delete_from_odoo(self):
+        """Delete these messages from Odoo; Supervisors and Admins of the bot only.
+
+        The audit log keeps who deleted what kind of message and when, not
+        what it said.
+        """
+        try:
+            self.sudo().conversation_id._check_user_access('delete')
+        except AccessDenied as e:
+            raise AccessError(e.args[0] if e.args else _("Access Denied")) from None
+        Audit = self.env['zalo.chatbot.audit'].sudo()
+        for msg in self.sudo():
+            Audit.create({
+                'chatbot_id': msg.conversation_id.chatbot_id.id,
+                'conversation_id': msg.conversation_id.id,
+                'action': 'message_deleted',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': json.dumps({
+                    'message_type': msg.message_type,
+                    'direction': msg.direction,
+                    'sent_at': fields.Datetime.to_string(msg.sent_at) if msg.sent_at else None,
+                }),
+            })
+        self.sudo().unlink()
+        return True
+

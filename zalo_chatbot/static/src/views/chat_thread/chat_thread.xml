@@ -15,6 +15,7 @@
                 <ZaloChatbotMessageList
                     messages="state.messages"
                     isProtected="state.conversation?.is_protected_user || false"
+                    onDeleteMessage.bind="deleteMessage"
                 />
             </div>
 

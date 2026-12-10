@@ -253,7 +253,7 @@ class ZaloConversation(models.Model):
         - no access: từ chối tất cả
 
         Args:
-            operation: 'read' / 'write' / 'assign'
+            operation: 'read' / 'write' / 'assign' / 'delete'
 
         Raises:
             AccessDenied: nếu user không có quyền
@@ -287,6 +287,10 @@ class ZaloConversation(models.Model):
 
             # Agent: read+write conv của mình, read unassigned
             if role == 'agent':
+                if operation == 'delete':
+                    raise AccessDenied(
+                        _("Chỉ Supervisor/Admin mới xoá được tin nhắn.")
+                    )
                 if operation == 'assign':
                     raise AccessDenied(
                         _("Chỉ Supervisor/Admin mới có quyền assign conversation.")
@@ -832,9 +836,11 @@ class ZaloConversation(models.Model):
         messages = self.env['zalo.message'].sudo().search(
             [('conversation_id', '=', self.id)], order='sent_at desc, id desc', limit=limit,
         ).sorted(lambda m: (m.sent_at or fields.Datetime.now(), m.id))
+        can_delete = self.sudo().chatbot_id._get_user_role(self.env.user) in ('admin', 'supervisor')
         result = []
         for message in messages:
             values = {name: message[name] for name in self._THREAD_FIELDS}
+            values['can_delete'] = can_delete
             values['sent_at'] = fields.Datetime.to_string(message.sent_at) if message.sent_at else False
             values['agent_id'] = [message.agent_id.id, message.agent_id.name] if message.agent_id else False
             values['attachment_ids'] = [{
@@ -845,6 +851,18 @@ class ZaloConversation(models.Model):
             } for att in message.attachment_ids]
             result.append(values)
         return result
+
+    def _refresh_last_message(self):
+        """After messages are deleted: preview, time and count from what is left."""
+        Message = self.env['zalo.message'].sudo()
+        for conv in self.sudo():
+            last = Message.search([('conversation_id', '=', conv.id)], order='sent_at desc, id desc', limit=1)
+            conv.write({
+                'last_message_preview': (last.text_content or '')[:100] if last else False,
+                'last_message_at': last.sent_at if last else False,
+                'last_message_direction': last.direction if last else False,
+                'message_count': Message.search_count([('conversation_id', '=', conv.id)]),
+            })
 
     # ===== OWL ClientAction (Cycle 39) =====
 

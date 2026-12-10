@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Zalo Chatbot Inbox",
-    "version": "19.0.2.1.1",
+    "version": "19.0.2.2.0",
     "category": "Productivity/Discuss",
     "summary": "Answer Zalo customers from Odoo: shared inbox with per-bot roles, auto-assignment, Discuss integration, audit log (Zalo Bot Platform)",
     "description": """
@@ -35,6 +35,9 @@ integration and an audit log. See static/description/index.html.
         "views/menu.xml",
     ],
     "assets": {
+        "web.assets_tests": [
+            "zalo_chatbot/static/tests/tours/*.js",
+        ],
         "web.assets_backend": [
             "zalo_chatbot/static/src/scss/zalo_chatbot_mobile.scss",
             # Leaf components (no deps) must come before parent components

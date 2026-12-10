@@ -13,6 +13,7 @@ export class ZaloChatbotMessageList extends Component {
     static props = {
         messages: { type: Array },
         isProtected: { type: Boolean, optional: true },
+        onDeleteMessage: { type: Function, optional: true },
     };
 
     get isEmpty() {

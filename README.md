@@ -36,6 +36,10 @@ is a different tool; this module does not connect to it.
 - Agents see the conversations assigned to them and unassigned ones; supervisors see every
   conversation of their bots. Messages follow their conversation.
 - Bot tokens and secrets are readable by Zalo administrators only.
+- Supervisors and Admins of a bot can delete a message from Odoo (trash icon in the chat). Its files,
+  its copy in Discuss and the webhook payload kept by its queue job are deleted too; the audit log
+  records who deleted which kind of message, not what it said. Zalo keeps the customer's copy: the
+  Bot API has no way to recall a message.
 - The webhook refuses calls without the bot's secret (and with a wrong `X-Bot-Signature` when Zalo
   sends one). A bot without a secret accepts nothing.
 - Customer pictures are private attachments of the conversation, downloaded only from Zalo media

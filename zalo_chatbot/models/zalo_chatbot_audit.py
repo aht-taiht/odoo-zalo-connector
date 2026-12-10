@@ -95,6 +95,7 @@ class ZaloChatbotAudit(models.Model):
             ('message_received', 'Message Received'),
             ('message_sent', 'Message Sent'),
             ('message_failed', 'Message Failed'),
+            ('message_deleted', 'Message Deleted'),
             ('conversation_assigned', 'Conversation Assigned'),
             ('conversation_claimed', 'Conversation Claimed'),
             ('conversation_closed', 'Conversation Closed'),
