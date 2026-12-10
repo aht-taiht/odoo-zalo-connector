@@ -89,3 +89,18 @@ class TestDeleteMessage(RealPayloadMixin, _ZaloCase):
         last.with_user(self.supervisor).action_delete_from_odoo()
 
         self.assertNotIn('số tài khoản', self.conv_a.last_message_preview or '')
+
+    def test_deleting_a_conversation_deletes_every_copy(self):
+        msg = self._photo_with_job('conv_del_0001')
+        conv = msg.conversation_id
+        channel = conv._mail_channel_id
+        attachment, mirror = msg.attachment_ids, msg.mail_message_id
+        self.assertTrue(channel and attachment and mirror and self._jobs_about('conv_del_0001'))
+
+        conv.unlink()
+
+        self.assertFalse(msg.exists())
+        self.assertFalse(attachment.exists())
+        self.assertFalse(mirror.exists())
+        self.assertFalse(self._jobs_about('conv_del_0001'))
+        self.assertFalse(channel.exists())

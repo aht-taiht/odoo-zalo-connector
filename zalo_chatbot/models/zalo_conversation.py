@@ -852,6 +852,17 @@ class ZaloConversation(models.Model):
             result.append(values)
         return result
 
+    def unlink(self):
+        """Delete the messages through the ORM first, so that their copies in
+        Discuss and the webhook payloads of their jobs go too (the database
+        cascade would skip that), then the conversation's own Discuss channel."""
+        self.check_access('unlink')
+        channels = self.sudo()._mail_channel_id
+        self.env['zalo.message'].sudo().search([('conversation_id', 'in', self.ids)]).unlink()
+        result = super().unlink()
+        channels.exists().sudo().unlink()
+        return result
+
     def _refresh_last_message(self):
         """After messages are deleted: preview, time and count from what is left."""
         Message = self.env['zalo.message'].sudo()
