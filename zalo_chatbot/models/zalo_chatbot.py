@@ -8,9 +8,15 @@ Tests vẫn pass vì behavior không đổi (model methods là thin wrapper).
 Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.1
 """
 
+import base64
+import io
+import logging
+from urllib.parse import urlparse
+
+import qrcode
+
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
-import logging
 
 _logger = logging.getLogger(__name__)
 
@@ -61,6 +67,44 @@ class ZaloChatbot(models.Model):
     access_token = fields.Char(string='OA Access Token', groups='zalo_chatbot.group_admin')
     refresh_token = fields.Char(string='OA Refresh Token', groups='zalo_chatbot.group_admin')
     token_expire_at = fields.Datetime(string='Token Expire At')
+
+    # ===== Sharing the bot with customers =====
+    # Zalo's Bot API returns no link or QR code for a bot: the owner copies the
+    # share link from the Zalo app and Odoo draws the QR code from it.
+    chat_url = fields.Char(
+        string='Chat Link',
+        help="The bot's share link, copied from the Zalo app. Customers open it, "
+             "or scan the QR code, to start chatting with the bot.",
+    )
+    qr_code = fields.Binary(
+        string='QR Code',
+        compute='_compute_qr_code',
+        help='QR code of the chat link, to print or post where customers will see it.',
+    )
+
+    @api.depends('chat_url')
+    def _compute_qr_code(self):
+        # Drawn with qrcode + Pillow (both Odoo requirements, as in pos_self_order):
+        # reportlab's PNG renderer is an optional package on some installs.
+        for bot in self:
+            if not bot.chat_url:
+                bot.qr_code = False
+                continue
+            qr = qrcode.QRCode(error_correction=qrcode.constants.ERROR_CORRECT_M, box_size=10, border=4)
+            qr.add_data(bot.chat_url.strip())
+            qr.make(fit=True)
+            png = io.BytesIO()
+            qr.make_image(fill_color='black', back_color='white').save(png, format='PNG')
+            bot.qr_code = base64.b64encode(png.getvalue())
+
+    @api.constrains('chat_url')
+    def _check_chat_url(self):
+        for bot in self:
+            if not bot.chat_url:
+                continue
+            url = urlparse(bot.chat_url.strip())
+            if url.scheme not in ('http', 'https') or not url.netloc:
+                raise ValidationError(_("The chat link must be a web address starting with https://"))
 
     # ===== Webhook =====
     webhook_url = fields.Char(string='Webhook URL')

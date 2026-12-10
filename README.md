@@ -41,6 +41,9 @@ is a different tool; this module does not connect to it.
   records who deleted which kind of message, not what it said. Zalo keeps the customer's copy: the
   Bot API has no way to recall a message.
 - Deleting a conversation (Admins) deletes its messages the same way, and its Discuss channel.
+
+Sharing a bot: paste its share link from the Zalo app in **Chat Link** on the bot form; Odoo draws the
+QR code to print or post. Zalo's Bot API returns no link or QR code for a bot.
 - The webhook refuses calls without the bot's secret (and with a wrong `X-Bot-Signature` when Zalo
   sends one). A bot without a secret accepts nothing.
 - Customer pictures are private attachments of the conversation, downloaded only from Zalo media

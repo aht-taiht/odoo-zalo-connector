@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Zalo Chatbot Inbox",
-    "version": "19.0.2.2.2",
+    "version": "19.0.2.3.0",
     "category": "Productivity/Discuss",
     "summary": "Answer Zalo customers from Odoo: shared inbox with per-bot roles, auto-assignment, Discuss integration, audit log (Zalo Bot Platform)",
     "description": """
@@ -22,7 +22,7 @@ integration and an audit log. See static/description/index.html.
         "bus",
         "queue_job",
     ],
-    "external_dependencies": {"python": ["requests"]},
+    "external_dependencies": {"python": ["requests", "qrcode"]},
     "data": [
         "security/zalo_chatbot_security.xml",
         "security/ir.model.access.csv",

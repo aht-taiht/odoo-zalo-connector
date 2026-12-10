@@ -30,6 +30,15 @@
                             <field name="auto_assign_mode"/>
                         </group>
                     </group>
+                    <group string="Share with customers" name="share">
+                        <group>
+                            <field name="chat_url" widget="url" placeholder="https://zalo.me/..."/>
+                        </group>
+                        <group>
+                            <field name="qr_code" widget="image" options="{'size': [160, 160]}"
+                                   invisible="not chat_url" readonly="1"/>
+                        </group>
+                    </group>
                     <notebook>
                         <page string="Credentials" name="credentials" groups="zalo_chatbot.group_admin">
                             <group invisible="type != 'personal'">
