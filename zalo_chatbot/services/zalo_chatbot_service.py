@@ -14,6 +14,7 @@ Spec: FRS §3.1 — ZaloChatbotService class
 
 import ipaddress
 import logging
+import mimetypes
 import socket
 from typing import Optional, List
 from urllib.parse import urljoin, urlparse
@@ -328,71 +329,73 @@ class ZaloChatbotService:
                 'external_user_name': display_name,
             })
 
-        # 2. Handle theo event_name
+        # 2. Handle theo event_name (bảng trường: https://bot.zapps.me/docs/webhook/)
         Message = self.env['zalo.message']
+        base_vals = {
+            'conversation_id': conv.id,
+            'direction': 'incoming',
+            'event_name': event_name,
+            'message_id': message_data.get('message_id'),
+            'author_type': 'external',
+            'external_user_id': external_user_id,
+            'zalo_date': message_data.get('date'),
+        }
+        content_vals = None
 
         if event_name == 'message.text.received':
-            zalo_msg = Message.sudo().create({
-                'conversation_id': conv.id,
-                'direction': 'incoming',
-                'event_name': event_name,
-                'message_id': message_data.get('message_id'),
-                'message_type': 'text',
-                'text_content': message_data.get('text', ''),
-                'author_type': 'external',
-                'external_user_id': external_user_id,
-                'zalo_date': message_data.get('date'),
-            })
-            # Task 2 (Cycle 45d): mirror text message to mail.message
-            # via discuss.channel.message_post() so message hiện trong Discuss UI.
-            self._mirror_inbound_to_mail_message(
-                conv, zalo_msg, message_data,
-            )
+            content_vals = {'message_type': 'text', 'text_content': message_data.get('text', '')}
         elif event_name == 'message.image.received':
-            zalo_msg = Message.sudo().create({
-                'conversation_id': conv.id,
-                'direction': 'incoming',
-                'event_name': event_name,
-                'message_id': message_data.get('message_id'),
+            content_vals = {
                 'message_type': 'photo',
                 # Zalo sends ``photo_url``; older docs/examples use ``photo``.
                 'photo_url': message_data.get('photo_url') or message_data.get('photo'),
                 'photo_caption': message_data.get('caption', ''),
-                'author_type': 'external',
-                'external_user_id': external_user_id,
-                'zalo_date': message_data.get('date'),
-            })
-            # B5: mirror ảnh sang Discuss để agent thấy + nhận thông báo
-            self._mirror_inbound_to_mail_message(conv, zalo_msg, message_data)
+            }
         elif event_name == 'message.sticker.received':
-            zalo_msg = Message.sudo().create({
-                'conversation_id': conv.id,
-                'direction': 'incoming',
-                'event_name': event_name,
-                'message_id': message_data.get('message_id'),
+            content_vals = {
                 'message_type': 'sticker',
                 'sticker_id': message_data.get('sticker'),
-                'sticker_url': message_data.get('url'),
-                'author_type': 'external',
-                'external_user_id': external_user_id,
-                'zalo_date': message_data.get('date'),
-            })
-            # B6: mirror sticker sang Discuss
-            self._mirror_inbound_to_mail_message(conv, zalo_msg, message_data)
+                # Zalo sends ``sticker_url``; ``url`` is what older payloads used.
+                'sticker_url': message_data.get('sticker_url') or message_data.get('url'),
+            }
+        elif event_name == 'message.voice.received':
+            content_vals = {'message_type': 'voice', 'media_url': message_data.get('voice_url')}
+        elif event_name == 'message.file.received':
+            size = message_data.get('file_size')
+            content_vals = {
+                'message_type': 'file',
+                'media_url': message_data.get('file_url'),
+                'file_name': message_data.get('file_name'),
+                'file_size': int(size) if str(size or '').isdigit() else 0,
+            }
+        elif event_name == 'message.link.received':
+            content_vals = {
+                'message_type': 'link',
+                'text_content': message_data.get('caption', ''),
+                'link_url': message_data.get('link_url'),
+                'link_title': message_data.get('title'),
+                'link_description': message_data.get('description'),
+            }
         elif event_name == 'message.unsupported.received':
             conv.sudo().write({'is_protected_user': True})
-            Message.sudo().create({
-                'conversation_id': conv.id,
-                'direction': 'incoming',
-                'event_name': event_name,
-                'message_id': message_data.get('message_id'),
-                'message_type': 'unsupported',
-                'author_type': 'external',
-                'external_user_id': external_user_id,
-                'state': 'skipped',
-                'is_protected_content': True,
-                'zalo_date': message_data.get('date'),
-            })
+            Message.sudo().create(dict(
+                base_vals,
+                message_type='unsupported',
+                state='skipped',
+                is_protected_content=True,
+            ))
+        else:
+            _logger.warning(
+                "process_incoming: event %s is not handled (bot %s, message %s)",
+                event_name, self.chatbot.id, message_data.get('message_id'),
+            )
+
+        if content_vals:
+            zalo_msg = Message.sudo().create(dict(base_vals, **content_vals))
+            # Zalo does not keep media URLs valid for long: store the file now.
+            self._download_zalo_media_to_attachment(zalo_msg)
+            # Mirror sang Discuss để agent thấy + nhận thông báo.
+            self._mirror_inbound_to_mail_message(conv, zalo_msg, message_data)
 
         # Bus push
         self._push_incoming_message_bus(conv, message_data, event_name)
@@ -493,7 +496,34 @@ class ZaloChatbotService:
                     f'style="max-width:130px;max-height:130px"/></p>'
                 )
             return f"<p><em>😊 Sticker ({sticker_id})</em></p>"
+        if mt in ('voice', 'file'):
+            label = "🎤 Tin nhắn thoại" if mt == 'voice' else f"📎 {escape(zalo_msg.file_name or 'Tệp')}"
+            if zalo_msg.attachment_ids or not self._is_web_url(zalo_msg.media_url):
+                return f"<p>{label}</p>"
+            # Not stored (too big, or refused): link to Zalo's copy while it lasts.
+            return f'<p>{label} &mdash; <a href="{escape(zalo_msg.media_url)}" target="_blank">tải từ Zalo</a></p>'
+        if mt == 'link':
+            parts = []
+            if zalo_msg.text_content:
+                parts.append(f"<p>{escape(self._smiley_to_unicode(zalo_msg.text_content))}</p>")
+            url = zalo_msg.link_url or ''
+            title = escape(zalo_msg.link_title or url)
+            if self._is_web_url(url):
+                parts.append(f'<p>🔗 <a href="{escape(url)}" target="_blank">{title}</a></p>')
+            else:
+                parts.append(f"<p>🔗 {title} ({escape(url)})</p>")
+            if zalo_msg.link_description:
+                parts.append(f"<p><em>{escape(zalo_msg.link_description)}</em></p>")
+            return ''.join(parts)
         return f"<p><em>[{escape(mt or 'unsupported')}]</em></p>"
+
+    @staticmethod
+    def _is_web_url(url):
+        """Only http(s) URLs from a payload become links (no ``javascript:``)."""
+        try:
+            return urlparse(url or '').scheme in ('http', 'https')
+        except ValueError:
+            return False
 
     # ----- Bug G: text smiley → Unicode emoji -----
 
@@ -572,42 +602,65 @@ class ZaloChatbotService:
             out.append(_match_token(p))
         return ''.join(out)
 
-    def _download_zalo_image_to_attachment(self, zalo_msg):
-        """Download photo/sticker từ Zalo CDN về ir.attachment để Discuss render inline.
+    DEFAULT_MEDIA_MAX_BYTES = 25 * 1024 * 1024
 
-        Bug H (2026-06-09): Discuss sanitizer strip ``<img src="external">`` trong
-        body — nhưng render ``attachment_ids`` qua OWL attachment component ổn định
-        hơn nhiều. Download ảnh về Odoo filestore (raw) rồi ``public=True`` để
-        /web/image/<id> serve được cho admin không cần access_token.
+    def _media_max_bytes(self):
+        """Largest voice/file/picture stored (system parameter ``zalo_chatbot.media_max_bytes``)."""
+        value = self.env['ir.config_parameter'].sudo().get_param('zalo_chatbot.media_max_bytes')
+        return int(value) if str(value or '').isdigit() else self.DEFAULT_MEDIA_MAX_BYTES
+
+    @staticmethod
+    def _read_capped(resp, cap):
+        """Body of a streamed response, or None when it is larger than ``cap`` bytes."""
+        length = resp.headers.get('Content-Length')
+        if str(length or '').isdigit() and int(length) > cap:
+            return None
+        chunks, total = [], 0
+        for chunk in resp.iter_content(64 * 1024):
+            total += len(chunk)
+            if total > cap:
+                return None
+            chunks.append(chunk)
+        return b''.join(chunks)
+
+    def _download_zalo_media_to_attachment(self, zalo_msg):
+        """Store the picture, sticker, voice or file of an incoming message.
+
+        The file becomes a private attachment of the conversation, linked to
+        ``zalo_msg.attachment_ids``: whoever may read the conversation may open
+        it (``public`` would let anyone fetch it). Zalo's URLs do not stay
+        valid for long, hence the download at reception.
+
+        Only https URLs on Zalo's media domains are fetched, redirects
+        included (see ``_is_safe_media_url``), up to ``_media_max_bytes``.
 
         Returns:
-            list[int] attachment IDs (1 nếu download thành công, [] nếu fail)
+            list[int] attachment IDs (one when stored, [] otherwise)
         """
-        if zalo_msg.message_type == 'photo' and zalo_msg.photo_url:
-            url = zalo_msg.photo_url
-            prefix = 'photo'
-        elif zalo_msg.message_type == 'sticker' and zalo_msg.sticker_url:
-            url = zalo_msg.sticker_url
-            prefix = 'sticker'
-        else:
+        kind = zalo_msg.message_type
+        url = {
+            'photo': zalo_msg.photo_url,
+            'sticker': zalo_msg.sticker_url,
+            'voice': zalo_msg.media_url,
+            'file': zalo_msg.media_url,
+        }.get(kind)
+        if not url:
             return []
         if not self._is_safe_media_url(url):
-            _logger.warning("Zalo media URL refused (not public https): %s", url)
+            _logger.warning("Zalo media URL refused (not a Zalo https URL): %s", url)
             return []
 
         try:
             import requests as _req
         except ImportError:
-            _logger.warning(
-                "Bug H: `requests` module not installed — cannot download Zalo image %s",
-                url,
-            )
+            _logger.warning("`requests` is not installed: cannot download Zalo media %s", url)
             return []
 
+        cap = self._media_max_bytes()
         try:
             # Follow CDN redirects by hand so every hop passes the same check.
             for _hop in range(4):
-                resp = _req.get(url, timeout=10, allow_redirects=False)
+                resp = _req.get(url, timeout=10, allow_redirects=False, stream=True)
                 location = resp.headers.get('Location') if resp.status_code in (301, 302, 303, 307, 308) else None
                 if not location:
                     break
@@ -615,45 +668,52 @@ class ZaloChatbotService:
                 if not self._is_safe_media_url(url):
                     _logger.warning("Zalo media redirect refused: %s", url)
                     return []
+            if resp.status_code != 200:
+                _logger.warning("Zalo media download failed: HTTP %s | url=%s", resp.status_code, url)
+                return []
+            content = self._read_capped(resp, cap)
         except Exception as e:
-            _logger.warning("Bug H: download Zalo image failed: %s | url=%s", e, url)
+            _logger.warning("Zalo media download failed: %s | url=%s", e, url)
             return []
 
-        if resp.status_code != 200 or not resp.content or len(resp.content) < 100:
-            _logger.warning(
-                "Bug H: download Zalo image invalid: HTTP %s, %d bytes | url=%s",
-                resp.status_code, len(resp.content or b''), url,
-            )
+        if content is None:
+            _logger.warning("Zalo media larger than %d bytes, not stored | url=%s", cap, url)
+            return []
+        # Pictures under 100 bytes are error pages, not images.
+        if not content or (kind in ('photo', 'sticker') and len(content) < 100):
+            _logger.warning("Zalo media download invalid: %d bytes | url=%s", len(content or b''), url)
             return []
 
-        content_type = (resp.headers.get('Content-Type') or 'image/jpeg').split(';')[0]
-        ext = 'jpg'
-        if 'png' in content_type:
-            ext = 'png'
-        elif 'gif' in content_type:
-            ext = 'gif'
-        elif 'webp' in content_type:
-            ext = 'webp'
+        content_type = (resp.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        if kind in ('photo', 'sticker'):
+            content_type = content_type or 'image/jpeg'
+            ext = next((e for e in ('png', 'gif', 'webp') if e in content_type), 'jpg')
+            name = f"zalo_{kind}_{zalo_msg.message_id or zalo_msg.id}.{ext}"
+        elif kind == 'file' and zalo_msg.file_name:
+            name = zalo_msg.file_name.replace('\\', '/').rsplit('/', 1)[-1] or f"zalo_file_{zalo_msg.id}"
+        else:
+            ext = mimetypes.guess_extension(content_type) or ''
+            name = f"zalo_{kind}_{zalo_msg.message_id or zalo_msg.id}{ext}"
+        vals = {
+            'name': name,
+            'raw': content,
+            'res_model': 'zalo.conversation',
+            'res_id': zalo_msg.conversation_id.id,
+        }
+        if content_type and content_type != 'application/octet-stream':
+            vals['mimetype'] = content_type
 
         try:
-            # Private, attached to the conversation: whoever may read the
-            # conversation may open it. ``public`` would let anyone fetch
-            # /web/image/<id>.
-            att = self.env['ir.attachment'].sudo().create({
-                'name': f"zalo_{prefix}_{zalo_msg.message_id or zalo_msg.id}.{ext}",
-                'mimetype': content_type,
-                'raw': resp.content,
-                'res_model': 'zalo.conversation',
-                'res_id': zalo_msg.conversation_id.id,
-            })
+            # The customer chose the file: HTML/SVG/XML is stored as text/plain
+            # so that opening it cannot run script in Odoo's origin.
+            att = self.env['ir.attachment'].sudo().with_context(
+                attachments_mime_plainxml=True,
+            ).create(vals)
             zalo_msg.sudo().attachment_ids = [(4, att.id)]
-            _logger.info(
-                "Bug H: downloaded Zalo %s %d bytes → attachment %s",
-                prefix, len(resp.content), att.id,
-            )
+            _logger.info("Stored Zalo %s, %d bytes, as attachment %s", kind, len(content), att.id)
             return [att.id]
         except Exception as e:
-            _logger.exception("Bug H: failed to create ir.attachment: %s", e)
+            _logger.exception("Failed to store Zalo %s as attachment: %s", kind, e)
             return []
 
     DEFAULT_MEDIA_DOMAINS = 'zdn.vn,zadn.vn,zalo.me,zaloapp.com,zalo.vn,zaloplatforms.com'
@@ -717,12 +777,11 @@ class ZaloChatbotService:
         author_id, email_from = self._resolve_inbound_author(
             conversation, message_data,
         )
-        # Bug H fix (2026-06-09): với photo/sticker, download Zalo CDN image
-        # về ir.attachment rồi attach vào mail.message để Discuss render
-        # inline. Discuss sanitizer thường strip <img src="external"> trong
-        # HTML body, nhưng render attachment_ids qua OWL component riêng
-        # (attachment/image) → robust hơn nhiều.
-        attachment_ids = self._download_zalo_image_to_attachment(zalo_msg)
+        # Bug H fix (2026-06-09): ảnh/sticker/thoại/tệp đã được tải về
+        # ir.attachment (process_incoming) → attach vào mail.message để Discuss
+        # render qua OWL attachment component. Discuss sanitizer thường strip
+        # <img src="external"> trong body.
+        attachment_ids = zalo_msg.attachment_ids.ids
 
         # NOTE: Không bọc try/except. Nếu mirror fail, exception sẽ
         # propagate lên queue_job → retry (max_retries=5). Nếu nuốt lỗi

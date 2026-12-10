@@ -807,8 +807,19 @@ class ZaloConversation(models.Model):
     _THREAD_FIELDS = (
         'id', 'direction', 'message_type', 'text_content', 'photo_url', 'photo_caption',
         'sticker_id', 'sticker_url', 'state', 'error_message', 'external_user_id',
-        'sent_at', 'is_protected_content',
+        'sent_at', 'is_protected_content', 'media_url', 'file_name', 'file_size',
+        'link_url', 'link_title', 'link_description',
     )
+
+    @staticmethod
+    def _thread_attachment_url(att):
+        """Images display inline, audio plays inline, anything else downloads."""
+        mimetype = att.mimetype or ''
+        if mimetype.startswith('image/'):
+            return f'/web/image/{att.id}'
+        if mimetype.startswith('audio/'):
+            return f'/web/content/{att.id}'
+        return f'/web/content/{att.id}?download=true'
 
     def get_thread_messages(self, limit=200):
         """Latest messages of this conversation for the chat screen, oldest
@@ -830,8 +841,7 @@ class ZaloConversation(models.Model):
                 'id': att.id,
                 'name': att.name,
                 'mimetype': att.mimetype,
-                'url': (f'/web/image/{att.id}' if (att.mimetype or '').startswith('image/')
-                        else f'/web/content/{att.id}?download=true'),
+                'url': self._thread_attachment_url(att),
             } for att in message.attachment_ids]
             result.append(values)
         return result

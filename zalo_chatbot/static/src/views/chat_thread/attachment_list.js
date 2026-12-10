@@ -23,4 +23,8 @@ export class ZaloChatbotAttachmentList extends Component {
     isImage(mimetype) {
         return (mimetype || '').startsWith('image/');
     }
+
+    isAudio(mimetype) {
+        return (mimetype || '').startsWith('audio/');
+    }
 }

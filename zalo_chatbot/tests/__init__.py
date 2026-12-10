@@ -37,3 +37,4 @@ from . import test_attachment_list
 from . import test_migration_post_migrate
 from . import test_discuss_notify
 from . import test_security_hardening
+from . import test_inbound_media_types

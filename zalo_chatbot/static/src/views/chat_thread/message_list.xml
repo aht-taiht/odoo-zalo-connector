@@ -21,6 +21,19 @@
                                 <span t-else="">Sticker</span>
                             </t>
                             <t t-else="">
+                                <div t-if="['voice', 'file'].includes(msg.message_type) and !hasAttachments(msg)" class="mb-1">
+                                    <i t-attf-class="fa {{ msg.message_type === 'voice' ? 'fa-microphone' : 'fa-file' }} me-1"/>
+                                    <t t-esc="msg.message_type === 'voice' ? 'Tin nhắn thoại' : (msg.file_name or 'Tệp')"/>
+                                    <a t-if="isWebUrl(msg.media_url)" t-att-href="msg.media_url"
+                                       target="_blank" rel="noopener noreferrer" class="ms-1">(tải từ Zalo)</a>
+                                </div>
+                                <div t-if="msg.message_type === 'link'" class="o_zalo_link border-start border-3 ps-2 mb-1">
+                                    <a t-if="isWebUrl(msg.link_url)" t-att-href="msg.link_url"
+                                       target="_blank" rel="noopener noreferrer" class="fw-bold text-break"
+                                       t-esc="msg.link_title or msg.link_url"/>
+                                    <span t-else="" class="fw-bold text-break" t-esc="msg.link_title or msg.link_url"/>
+                                    <div t-if="msg.link_description" class="small text-muted" t-esc="msg.link_description"/>
+                                </div>
                                 <img t-if="msg.message_type === 'photo' and msg.photo_url and !hasAttachments(msg)"
                                      t-att-src="msg.photo_url" alt="photo" class="img-fluid rounded mb-1"
                                      style="max-height: 220px;"/>

@@ -63,6 +63,9 @@ class ZaloMessage(models.Model):
         ('text', 'Text'),
         ('photo', 'Photo'),
         ('sticker', 'Sticker'),
+        ('voice', 'Voice'),
+        ('file', 'File'),
+        ('link', 'Link'),
         ('unsupported', 'Unsupported'),
         ('system', 'System'),
     ], string='Message Type', required=True, default='text')
@@ -71,6 +74,16 @@ class ZaloMessage(models.Model):
     photo_caption = fields.Text(string='Photo Caption')
     sticker_id = fields.Char(string='Sticker ID')
     sticker_url = fields.Char(string='Sticker Image URL')
+    media_url = fields.Char(
+        string='Media URL',
+        help='Voice or file URL sent by Zalo. Zalo does not keep it valid for long: '
+        'the file itself is stored in the attachments when it could be downloaded.',
+    )
+    file_name = fields.Char(string='File Name')
+    file_size = fields.Integer(string='File Size (bytes)')
+    link_url = fields.Char(string='Link URL')
+    link_title = fields.Char(string='Link Title')
+    link_description = fields.Text(string='Link Description')
 
     # ===== State =====
     state = fields.Selection([

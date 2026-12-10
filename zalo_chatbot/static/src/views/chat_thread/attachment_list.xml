@@ -11,6 +11,9 @@
                              style="max-height: 150px; max-width: 200px;"/>
                     </a>
                 </t>
+                <t t-elif="isAudio(att.mimetype)">
+                    <audio controls="controls" preload="none" t-att-src="att.url" style="max-width: 260px;"/>
+                </t>
                 <t t-else="">
                     <a t-att-href="att.url"
                        t-att-download="att.name"

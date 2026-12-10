@@ -26,4 +26,13 @@ export class ZaloChatbotMessageList extends Component {
     hasAttachments(msg) {
         return msg.attachment_ids && msg.attachment_ids.length > 0;
     }
+
+    /**
+     * URLs from the customer's payload become links only when http(s).
+     * @param {string|false} url
+     * @returns {boolean}
+     */
+    isWebUrl(url) {
+        return typeof url === "string" && /^https?:\/\//i.test(url);
+    }
 }

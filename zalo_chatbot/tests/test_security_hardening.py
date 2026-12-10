@@ -177,6 +177,7 @@ class TestInboundImageDownload(_ZaloCase):
     def _fake_get(self):
         resp = MagicMock(status_code=200, content=b'\x89PNG' + b'0' * 300,
                          headers={'Content-Type': 'image/png'})
+        resp.iter_content.return_value = [resp.content]
         return MagicMock(return_value=resp)
 
     def test_downloaded_photo_is_not_public(self):
@@ -434,6 +435,7 @@ class TestThreadMessages(_ZaloCase):
 
     def test_downloaded_photo_belongs_to_conversation(self):
         resp = MagicMock(status_code=200, content=b'\x89PNG' + b'0' * 300, headers={'Content-Type': 'image/png'})
+        resp.iter_content.return_value = [resp.content]
         public_dns = [(2, 1, 6, '', ('203.162.4.190', 443))]
         with patch('requests.get', return_value=resp), patch('socket.getaddrinfo', return_value=public_dns):
             self.bot_a.process_incoming({'event_name': 'message.image.received', 'message': {
