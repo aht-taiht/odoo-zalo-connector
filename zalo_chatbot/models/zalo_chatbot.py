@@ -373,11 +373,18 @@ class ZaloChatbot(models.Model):
                 'tag': 'display_notification',
                 'params': {
                     'title': _('Connection OK'),
-                    'message': _('Bot info: %s') % result.get('result', {}),
+                    'message': self._describe_bot_info(result.get('result') or {}),
                     'type': 'success',
                 },
             }
         raise ValidationError(_("Connection failed: %s") % result.get('description'))
+
+    @staticmethod
+    def _describe_bot_info(info):
+        """``Bot Innovasol (bot.RdpKnyHD)`` from what ``getMe`` returns."""
+        name = info.get('display_name') or info.get('account_name') or str(info.get('id') or '')
+        account = info.get('account_name')
+        return f"{name} ({account})" if account and account != name else name
 
     # ===== Cron methods (Cycle 22) =====
 

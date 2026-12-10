@@ -304,6 +304,11 @@ class ZaloChatbotService:
         event_name = inner.get('event_name')
         message_data = inner.get('message', {}) or {}
 
+        # Sent by Zalo when a webhook is registered; it only needs the HTTP 200.
+        if event_name == 'webhook.test':
+            _logger.info("Zalo webhook test received for bot %s", self.chatbot.id)
+            return None
+
         from_data = message_data.get('from', {}) or {}
         external_user_id = from_data.get('id')
         display_name = from_data.get('display_name', '')
@@ -479,18 +484,22 @@ class ZaloChatbotService:
         if mt == 'photo':
             caption = escape(zalo_msg.photo_caption or '')
             url = zalo_msg.photo_url or ''
+            # Stored: the attachment shows the picture. Otherwise fall back to
+            # Zalo's copy, which lasts only a while.
             img = (
                 f'<img src="{escape(url)}" alt="photo" '
                 f'style="max-width:300px;border-radius:8px"/>'
-                if url else ''
+                if url and not zalo_msg.attachment_ids else ''
             )
             head = f"<p>📷 {caption}</p>" if caption else "<p>📷</p>"
             return f"{head}{img}"
         if mt == 'sticker':
             sticker_url = escape(zalo_msg.sticker_url or '')
             sticker_id = escape(zalo_msg.sticker_id or '')
+            if zalo_msg.attachment_ids:
+                return "<p>😊 Sticker</p>"
             if sticker_url:
-                # Render real sticker image if Zalo CDN URL is available
+                # Not stored: show Zalo's copy while it lasts
                 return (
                     f'<p><img src="{sticker_url}" alt="sticker {sticker_id}" '
                     f'style="max-width:130px;max-height:130px"/></p>'
@@ -685,6 +694,7 @@ class ZaloChatbotService:
             return []
 
         content_type = (resp.headers.get('Content-Type') or '').split(';')[0].strip().lower()
+        content_type = self._MIMETYPE_ALIASES.get(content_type, content_type)
         if kind in ('photo', 'sticker'):
             content_type = content_type or 'image/jpeg'
             ext = next((e for e in ('png', 'gif', 'webp') if e in content_type), 'jpg')
@@ -716,7 +726,11 @@ class ZaloChatbotService:
             _logger.exception("Failed to store Zalo %s as attachment: %s", kind, e)
             return []
 
-    DEFAULT_MEDIA_DOMAINS = 'zdn.vn,zadn.vn,zalo.me,zaloapp.com,zalo.vn,zaloplatforms.com'
+    # Zalo's CDN says image/jpg; Odoo's file viewer only shows image/jpeg as a picture.
+    _MIMETYPE_ALIASES = {'image/jpg': 'image/jpeg', 'image/pjpeg': 'image/jpeg', 'image/x-png': 'image/png'}
+
+    # dlfl.vn: where Zalo serves the files customers send (file-stal-*.dlfl.vn).
+    DEFAULT_MEDIA_DOMAINS = 'zdn.vn,zadn.vn,dlfl.vn,zalo.me,zaloapp.com,zalo.vn,zaloplatforms.com'
 
     def _is_safe_media_url(self, url):
         """Only fetch https URLs on Zalo's media domains that resolve to

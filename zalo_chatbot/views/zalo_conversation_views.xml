@@ -52,14 +52,6 @@
                         </group>
                     </group>
                     <notebook>
-                        <page string="Chat Thread" name="chat">
-                            <div class="o_zalo_chatbot_thread_container">
-                                <i>Chat thread render via OWL (xem zalo_chatbot/static/src/views/chat_thread/).
-                                OWL widget field zalo_chat_thread đã được register trong fieldRegistry
-                                — issue: runtime tích hợp component với Record data qua form view
-                                cần custom FormView subclass (planned cycle 39).</i>
-                            </div>
-                        </page>
                         <page string="Info" name="info">
                             <group>
                                 <field name="assigned_at" readonly="1"/>
