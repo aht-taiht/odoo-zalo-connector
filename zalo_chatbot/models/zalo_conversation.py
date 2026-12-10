@@ -188,6 +188,8 @@ class ZaloConversation(models.Model):
           action_assign (conv do agent tự claim/được assign sau).
         - Bypass subscribe follow vì ta không muốn Odoo tự subscribe current user.
         """
+        from .zalo_message import check_internal_links
+        check_internal_links(self.env, ('_mail_channel_id',), vals_list)
         convs = super().create(vals_list)
         Channel = self.env['discuss.channel']
         for conv in convs:
@@ -852,12 +854,21 @@ class ZaloConversation(models.Model):
             result.append(values)
         return result
 
+    def write(self, vals):
+        from .zalo_message import check_internal_links
+        check_internal_links(self.env, ('_mail_channel_id',), [vals])
+        return super().write(vals)
+
     def unlink(self):
         """Delete the messages through the ORM first, so that their copies in
         Discuss and the webhook payloads of their jobs go too (the database
-        cascade would skip that), then the conversation's own Discuss channel."""
+        cascade would skip that), then the conversation's own Discuss channel:
+        a group channel that no other conversation uses."""
         self.check_access('unlink')
-        channels = self.sudo()._mail_channel_id
+        channels = self.sudo()._mail_channel_id.filtered(lambda c: c.channel_type == 'group')
+        sharing = self.sudo().with_context(active_test=False).search([
+            ('_mail_channel_id', 'in', channels.ids), ('id', 'not in', self.ids)])
+        channels -= sharing._mail_channel_id
         self.env['zalo.message'].sudo().search([('conversation_id', 'in', self.ids)]).unlink()
         result = super().unlink()
         channels.exists().sudo().unlink()

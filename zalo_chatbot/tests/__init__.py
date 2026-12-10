@@ -41,3 +41,4 @@ from . import test_inbound_media_types
 from . import test_real_zalo_payloads
 from . import test_delete_message
 from . import test_delete_message_tour
+from . import test_delete_ownership

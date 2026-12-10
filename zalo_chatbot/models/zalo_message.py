@@ -15,6 +15,16 @@ from odoo import _, api, fields, models
 from odoo.exceptions import AccessDenied, AccessError
 
 
+def check_internal_links(env, fields_, vals_list):
+    """Links that decide what a delete takes with it (it runs as superuser)
+    are set by the module's own code only, which runs as superuser."""
+    if env.su:
+        return
+    forged = sorted({name for vals in vals_list for name in fields_ if name in vals})
+    if forged:
+        raise AccessError(_("Only Zalo Chatbot itself may set: %s") % ", ".join(forged))
+
+
 class ZaloMessage(models.Model):
     _name = 'zalo.message'
     _description = 'Zalo Chatbot Message'
@@ -142,6 +152,8 @@ class ZaloMessage(models.Model):
     )
 
     # ===== Overrides =====
+    _INTERNAL_LINKS = ('message_id', 'mail_message_id', 'attachment_ids')
+
     @api.model_create_multi
     def create(self, vals_list):
         """Update conversation.unread_count khi tạo incoming message.
@@ -150,6 +162,7 @@ class ZaloMessage(models.Model):
         - Incoming → tăng unread_count
         - Outgoing → reset unread_count = 0 (agent reply xem như đã đọc)
         """
+        check_internal_links(self.env, self._INTERNAL_LINKS, vals_list)
         records = super().create(vals_list)
 
         for msg in records:
@@ -180,15 +193,31 @@ class ZaloMessage(models.Model):
 
         return records
 
+    def write(self, vals):
+        check_internal_links(self.env, self._INTERNAL_LINKS, [vals])
+        return super().write(vals)
+
     def unlink(self):
         """Odoo's copies of a message go with it: its files, the copy posted in
         Discuss and the webhook payload kept by the job that processed it.
 
+        Only what belongs to the conversation goes: files attached to it or to
+        its Discuss channel, and the copy posted in that channel.
+
         Zalo keeps its own copy: the Bot API cannot delete or recall a message.
         """
         messages = self.sudo()
-        attachments = messages.attachment_ids
-        mirrors = messages.mail_message_id
+        attachments = self.env['ir.attachment']
+        mirrors = self.env['mail.message']
+        for msg in messages:
+            channel = msg.conversation_id._mail_channel_id
+            homes = {('zalo.conversation', msg.conversation_id.id)}
+            if channel:
+                homes.add(('discuss.channel', channel.id))
+            attachments |= msg.attachment_ids.filtered(lambda a: (a.res_model, a.res_id) in homes)
+            mirror = msg.mail_message_id
+            if channel and mirror.model == 'discuss.channel' and mirror.res_id == channel.id:
+                mirrors |= mirror
         zalo_ids = [mid for mid in messages.mapped('message_id') if mid and len(mid) >= 8]
         conversations = messages.conversation_id
         result = super().unlink()
