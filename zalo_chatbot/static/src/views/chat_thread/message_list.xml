@@ -16,9 +16,12 @@
                                 <i class="fa fa-shield"/> Khách hàng được bảo vệ (Nghị định 13/2023): Zalo ẩn nội dung
                             </t>
                             <t t-elif="msg.message_type === 'sticker'">
-                                <img t-if="msg.sticker_url" t-att-src="msg.sticker_url" alt="sticker"
-                                     style="max-width: 120px; max-height: 120px;"/>
-                                <span t-else="">Sticker</span>
+                                <!-- Stored: the attachment list shows it. Otherwise Zalo's copy. -->
+                                <t t-if="!hasAttachments(msg)">
+                                    <img t-if="msg.sticker_url" t-att-src="msg.sticker_url" alt="sticker"
+                                         style="max-width: 120px; max-height: 120px;"/>
+                                    <span t-else="">Sticker</span>
+                                </t>
                             </t>
                             <t t-else="">
                                 <div t-if="['voice', 'file'].includes(msg.message_type) and !hasAttachments(msg)" class="mb-1">

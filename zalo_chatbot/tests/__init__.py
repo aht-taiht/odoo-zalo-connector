@@ -43,3 +43,4 @@ from . import test_delete_message
 from . import test_delete_message_tour
 from . import test_delete_ownership
 from . import test_bot_share_link
+from . import test_chat_screen_tour
