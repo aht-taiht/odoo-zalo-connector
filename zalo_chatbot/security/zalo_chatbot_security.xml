@@ -37,56 +37,65 @@
             <field name="implied_ids" eval="[(4, ref('group_supervisor'))]"/>
         </record>
 
-        <!-- ============================================== -->
-        <!-- Record Rules (Cycle 19 + 23)                   -->
-        <!-- Apply cho zalo.conversation                    -->
-        <!-- ============================================== -->
-
-        <!-- Agent rule: phải là member của bot VÀ (conv assigned mình HOẶC unassigned) -->
+        <!-- Cycle 23: Admin rule — full access (FRS §6.2: [(1, '=', 1)])
+             Kết hợp với multi-company để không leak data giữa companies -->
+        <!-- Access follows the user's role on EACH bot, as _check_user_access does:
+             the Zalo groups are global (a supervisor of bot A must stay an agent on
+             bot B), only active members count, and a member record wins over the
+             roles given through access groups. Rules run with active_test=False,
+             hence the explicit ('active', '=', True). All attached to group_readonly,
+             the base Zalo group: the domain decides, not the group. -->
+        <record id="rule_conversation_supervisor" model="ir.rule">
+            <field name="name">Conversation: Admin/Supervisor of the bot</field>
+            <field name="model_id" ref="model_zalo_conversation"/>
+            <field name="domain_force">[
+                '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
+                '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
         <record id="rule_conversation_agent" model="ir.rule">
-            <field name="name">Conversation: Agent xem conv của mình + unassigned</field>
+            <field name="name">Conversation: Agent of the bot reads own and unassigned</field>
             <field name="model_id" ref="model_zalo_conversation"/>
             <field name="domain_force">[
-                ('chatbot_id.member_ids.user_id', '=', user.id),
-                '|',
-                ('assigned_agent_id', '=', user.id),
-                ('assigned_agent_id', '=', False)
+                '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '|', ('assigned_agent_id', '=', user.id), ('assigned_agent_id', '=', False)
             ]</field>
-            <field name="groups" eval="[(4, ref('group_agent'))]"/>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
             <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
+            <field name="perm_write" eval="False"/>
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
         </record>
-
-        <!-- Cycle 23: Group-access rule — user thuộc group có access vào bot
-             (qua zalo.chatbot.group.access) → thấy tất cả conv của bot đó.
-             Odoo 19: user.all_group_ids (implied groups included) -->
         <record id="rule_conversation_group_access" model="ir.rule">
-            <field name="name">Conversation: Group access xem conv của bot</field>
+            <field name="name">Conversation: Agent of the bot writes own</field>
             <field name="model_id" ref="model_zalo_conversation"/>
             <field name="domain_force">[
-                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids),
-                ('chatbot_id.access_group_ids.active', '=', True)
+                '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('assigned_agent_id', '=', user.id)
             ]</field>
-            <field name="groups" eval="[(4, ref('group_agent'))]"/>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
             <field name="perm_read" eval="True"/>
             <field name="perm_write" eval="True"/>
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
         </record>
-
-        <!-- Readonly rule: chỉ thấy conv assigned cho mình (KHÔNG unassigned) -->
         <record id="rule_conversation_readonly" model="ir.rule">
-            <field name="name">Conversation: Readonly xem conv assigned mình</field>
+            <field name="name">Conversation: Read-only member reads what is assigned to them</field>
             <field name="model_id" ref="model_zalo_conversation"/>
             <field name="domain_force">[
-                '|',
-                '&amp;',
-                ('chatbot_id.member_ids.user_id', '=', user.id),
-                ('assigned_agent_id', '=', user.id),
-                '&amp;',
-                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids),
+                '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['readonly'])]),
+                '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
                 ('assigned_agent_id', '=', user.id)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -95,26 +104,6 @@
             <field name="perm_create" eval="False"/>
             <field name="perm_unlink" eval="False"/>
         </record>
-
-        <!-- Cycle 23: Supervisor rule — thấy tất cả conv của bot accessible
-             (member path + group access path) -->
-        <record id="rule_conversation_supervisor" model="ir.rule">
-            <field name="name">Conversation: Supervisor xem tất cả conv của bot accessible</field>
-            <field name="model_id" ref="model_zalo_conversation"/>
-            <field name="domain_force">[
-                '|',
-                ('chatbot_id.member_ids.user_id', '=', user.id),
-                ('chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids)
-            ]</field>
-            <field name="groups" eval="[(4, ref('group_supervisor'))]"/>
-            <field name="perm_read" eval="True"/>
-            <field name="perm_write" eval="True"/>
-            <field name="perm_create" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
-        </record>
-
-        <!-- Cycle 23: Admin rule — full access (FRS §6.2: [(1, '=', 1)])
-             Kết hợp với multi-company để không leak data giữa companies -->
         <record id="rule_conversation_admin" model="ir.rule">
             <field name="name">Conversation: Admin full access (trong company)</field>
             <field name="model_id" ref="model_zalo_conversation"/>
@@ -140,56 +129,65 @@
             <field name="perm_unlink" eval="True"/>
         </record>
 
-        <!-- ============================================== -->
-        <!-- Record Rules for zalo.message: same scope as   -->
-        <!-- the conversation the message belongs to.       -->
-        <!-- ============================================== -->
-
-        <record id="rule_message_agent" model="ir.rule">
-            <field name="name">Message: Agent xem tin của conv mình + unassigned</field>
+        <record id="rule_message_supervisor" model="ir.rule">
+            <field name="name">Message: Admin/Supervisor of the bot</field>
             <field name="model_id" ref="model_zalo_message"/>
             <field name="domain_force">[
-                ('conversation_id.chatbot_id.member_ids.user_id', '=', user.id),
-                '|',
-                ('conversation_id.assigned_agent_id', '=', user.id),
-                ('conversation_id.assigned_agent_id', '=', False)
-            ]</field>
-            <field name="groups" eval="[(4, ref('group_agent'))]"/>
-        </record>
-
-        <record id="rule_message_group_access" model="ir.rule">
-            <field name="name">Message: Group access xem tin của bot</field>
-            <field name="model_id" ref="model_zalo_message"/>
-            <field name="domain_force">[
-                ('conversation_id.chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids),
-                ('conversation_id.chatbot_id.access_group_ids.active', '=', True)
-            ]</field>
-            <field name="groups" eval="[(4, ref('group_agent'))]"/>
-        </record>
-
-        <record id="rule_message_readonly" model="ir.rule">
-            <field name="name">Message: Readonly xem tin của conv assigned mình</field>
-            <field name="model_id" ref="model_zalo_message"/>
-            <field name="domain_force">[
-                ('conversation_id.assigned_agent_id', '=', user.id),
-                '|',
-                ('conversation_id.chatbot_id.member_ids.user_id', '=', user.id),
-                ('conversation_id.chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids)
+                '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
+                '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
         </record>
-
-        <record id="rule_message_supervisor" model="ir.rule">
-            <field name="name">Message: Supervisor xem tin của bot accessible</field>
+        <record id="rule_message_agent" model="ir.rule">
+            <field name="name">Message: Agent of the bot reads own and unassigned</field>
             <field name="model_id" ref="model_zalo_message"/>
             <field name="domain_force">[
-                '|',
-                ('conversation_id.chatbot_id.member_ids.user_id', '=', user.id),
-                ('conversation_id.chatbot_id.access_group_ids.group_id', 'in', user.all_group_ids.ids)
+                '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '|', ('conversation_id.assigned_agent_id', '=', user.id), ('conversation_id.assigned_agent_id', '=', False)
             ]</field>
-            <field name="groups" eval="[(4, ref('group_supervisor'))]"/>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
         </record>
-
+        <record id="rule_message_group_access" model="ir.rule">
+            <field name="name">Message: Agent of the bot writes own</field>
+            <field name="model_id" ref="model_zalo_message"/>
+            <field name="domain_force">[
+                '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
+                '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('conversation_id.assigned_agent_id', '=', user.id)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="True"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+        <record id="rule_message_readonly" model="ir.rule">
+            <field name="name">Message: Read-only member reads what is assigned to them</field>
+            <field name="model_id" ref="model_zalo_message"/>
+            <field name="domain_force">[
+                '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['readonly'])]),
+                '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
+                ('conversation_id.assigned_agent_id', '=', user.id)
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_readonly'))]"/>
+            <field name="perm_read" eval="True"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="False"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
         <record id="rule_message_admin" model="ir.rule">
             <field name="name">Message: Admin full access (trong company)</field>
             <field name="model_id" ref="model_zalo_message"/>

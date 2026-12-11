@@ -113,23 +113,17 @@ class ZaloChatbotService:
         """
         members = self.env['zalo.chatbot.member'].sudo().search([
             ('chatbot_id', '=', self.chatbot.id),
-            ('role', 'in', ['admin', 'supervisor', 'agent']),
             ('active', '=', True),
-            ('user_id.active', '=', True),
         ]).mapped('user_id')
-
-        group_accesses = self.env['zalo.chatbot.group.access'].sudo().search([
+        groups = self.env['zalo.chatbot.group.access'].sudo().search([
             ('chatbot_id', '=', self.chatbot.id),
-            ('role', 'in', ['admin', 'supervisor', 'agent']),
             ('active', '=', True),
         ]).mapped('group_id')
-
-        group_users = self.env['res.users'].sudo().search([
-            ('group_ids', 'in', group_accesses.ids),
-            ('active', '=', True),
-        ])
-
-        return (members | group_users).filtered('active')
+        # all_user_ids: a role given to a group counts for the groups implying it.
+        candidates = (members | groups.sudo().all_user_ids).filtered('active')
+        # The role decides, as everywhere else: a member record wins over the
+        # groups (a read-only member is no agent whatever their team).
+        return candidates.filtered(lambda u: self.get_user_role(u) in ('admin', 'supervisor', 'agent'))
 
     def pick_round_robin(self, agents):
         """Round-robin: pick agent theo index, cycle khi hết.
@@ -259,6 +253,10 @@ class ZaloChatbotService:
             'assigned_at': fields.Datetime.now(),
             'state': 'assigned',
         })
+        # Like a manual assignment: the agent joins the customer's Discuss channel.
+        if conversation._mail_channel_id and agent.partner_id:
+            conversation._mail_channel_id.sudo().add_members(
+                partner_ids=[agent.partner_id.id], post_joined_message=False)
 
         self.env['zalo.chatbot.audit'].sudo().create({
             'chatbot_id': self.chatbot.id,
@@ -344,6 +342,11 @@ class ZaloChatbotService:
                 'external_user_id': external_user_id,
                 'external_user_name': display_name,
             })
+
+        # The bot's assignment mode (round robin, load, first available) picks
+        # an agent for a conversation nobody handles yet.
+        if not conv.assigned_agent_id:
+            self.auto_assign_conversation(conv)
 
         # 2. Handle theo event_name (bảng trường: https://bot.zapps.me/docs/webhook/)
         Message = self.env['zalo.message']

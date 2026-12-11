@@ -33,8 +33,14 @@ is a different tool; this module does not connect to it.
   what that person sees. Giving a role also gives the matching *Zalo Chatbot* group (a bot Admin
   gets the Supervisor group). The global *Admin* group — every bot of the company, bot
   configuration — is assigned by hand in the user settings.
-- Agents see the conversations assigned to them and unassigned ones; supervisors see every
-  conversation of their bots. Messages follow their conversation.
+- Access follows the role on each bot: agents see the conversations assigned to them and unassigned
+  ones and change only their own; read-only members see what is assigned to them; supervisors and
+  admins of a bot see all of that bot's. A supervisor of one bot is only an agent on another where
+  that is their role; archived members and inactive access groups open nothing. Messages follow
+  their conversation and are written by the module only.
+- State and assignment change through the conversation's buttons; changing the assignee on the
+  form assigns through the same checks (eligible agent, audit, Discuss channel).
+- With an assignment mode on the bot, a customer's message assigns a conversation nobody handles.
 - Bot tokens and secrets are readable by Zalo administrators only.
 - Supervisors and Admins of a bot can delete a message from Odoo (trash icon in the chat). Its files,
   its copy in Discuss and the webhook payload kept by its queue job are deleted too; the audit log

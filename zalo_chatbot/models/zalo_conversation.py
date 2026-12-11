@@ -280,10 +280,12 @@ class ZaloConversation(models.Model):
             if role in ('admin', 'supervisor'):
                 continue  # OK for all operations
 
-            # Readonly: chỉ read
+            # Readonly: reads what is assigned to them, nothing else
             if role == 'readonly':
-                if operation == 'read':
+                if operation == 'read' and conv.assigned_agent_id == user:
                     continue
+                if operation == 'read':
+                    raise AccessDenied(_("Bạn chỉ xem được conversation được giao cho mình."))
                 raise AccessDenied(
                     _("Role Read-Only chỉ được xem, không thể %s.") % operation
                 )
@@ -902,10 +904,58 @@ class ZaloConversation(models.Model):
             'is_protected_user': conv.is_protected_user,
         }
 
+    # What people may change on a conversation themselves. State and assignment
+    # move through the actions (claim, assign, close, reopen), which check the
+    # role on the bot, keep the audit log and the Discuss channel in step.
+    _USER_EDITABLE_FIELDS = frozenset({
+        'external_user_name', 'external_user_phone', 'partner_id',
+        'customer_priority', 'customer_tags', 'is_protected_user',
+    })
+
     def write(self, vals):
         from .zalo_message import check_internal_links
         check_internal_links(self.env, ('_mail_channel_id',), [vals])
-        return super().write(vals)
+        if self.env.su:
+            return super().write(vals)
+        vals = dict(vals)
+        assigning = 'assigned_agent_id' in vals
+        agent_id = vals.pop('assigned_agent_id', False)
+        archiving = 'active' in vals
+        refused = sorted(set(vals) - self._USER_EDITABLE_FIELDS - {'active'})
+        if refused:
+            raise AccessError(_(
+                "Dùng các nút của hội thoại (Nhận, Đóng, Mở lại) để đổi: %s", ", ".join(refused)))
+        try:
+            if archiving:
+                self._check_user_access('assign')
+            result = super().write(vals) if vals else True
+            if assigning:
+                # The assignee field of the form goes through the action.
+                if agent_id:
+                    self.action_assign(self.env['res.users'].browse(agent_id))
+                else:
+                    self._unassign()
+        except AccessDenied as e:
+            raise AccessError(e.args[0] if e.args else _("Access Denied")) from None
+        return result
+
+    def _unassign(self):
+        """Back to the queue (the assignee was cleared on the form)."""
+        self._check_user_access('assign')
+        for conv in self:
+            conv.sudo().write({
+                'assigned_agent_id': False,
+                'assigned_at': False,
+                'state': 'open' if conv.state in ('assigned', 'waiting') else conv.state,
+            })
+            self.env['zalo.chatbot.audit'].sudo().create({
+                'chatbot_id': conv.chatbot_id.id,
+                'conversation_id': conv.id,
+                'action': 'conversation_assigned',
+                'actor_id': self.env.user.id,
+                'actor_type': 'user',
+                'details': json.dumps({'to_agent_id': None}),
+            })
 
     def unlink(self):
         """Delete the messages through the ORM first, so that their copies in

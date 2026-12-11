@@ -5,7 +5,7 @@ access_zalo_conversation,access.zalo.conversation,model_zalo_conversation,zalo_c
 access_zalo_conversation_agent,access.zalo.conversation.agent,model_zalo_conversation,zalo_chatbot.group_agent,1,1,0,0
 access_zalo_conversation_admin,access.zalo.conversation.admin,model_zalo_conversation,zalo_chatbot.group_admin,1,1,1,1
 access_zalo_message,access.zalo.message,model_zalo_message,zalo_chatbot.group_readonly,1,0,0,0
-access_zalo_message_agent,access.zalo.message.agent,model_zalo_message,zalo_chatbot.group_agent,1,1,1,0
+access_zalo_message_agent,access.zalo.message.agent,model_zalo_message,zalo_chatbot.group_agent,1,0,0,0
 access_zalo_message_admin,access.zalo.message.admin,model_zalo_message,zalo_chatbot.group_admin,1,1,1,1
 access_zalo_chatbot_member,access.zalo.chatbot.member,model_zalo_chatbot_member,zalo_chatbot.group_readonly,1,0,0,0
 access_zalo_chatbot_member_admin,access.zalo.chatbot.member.admin,model_zalo_chatbot_member,zalo_chatbot.group_admin,1,1,1,1

@@ -290,7 +290,7 @@ class TestZaloConversationRecordRuleGroupAccess(TransactionCase):
         Conv = self.env['zalo.conversation'].with_user(self.user_group_member)
         # Verify có thể write
         result = Conv.browse(self.x_conv_assigned.id).write({
-            'last_message_preview': 'Updated by group member',
+            'external_user_phone': '0900000001',  # a field people may edit (state, preview… go through actions)
         })
         self.assertTrue(result)
 

@@ -352,6 +352,7 @@ class ZaloChatbot(models.Model):
         """
         return self._get_service().pick_first_available(agents)
 
+    @api.private  # writes as superuser: internal, not for RPC
     def auto_assign_conversation(self, conversation):
         """Auto-assign conversation theo chatbot.auto_assign_mode.
 
