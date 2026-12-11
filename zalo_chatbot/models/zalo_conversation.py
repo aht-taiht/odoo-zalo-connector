@@ -465,8 +465,9 @@ class ZaloConversation(models.Model):
         attachments = self.env['ir.attachment']
         if attachment_ids:
             attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
-            # Only files the sender may read are sent.
-            attachments.check_access('read')
+            # Only files the sender may read are sent; checked as the sender
+            # even when called as superuser (the Discuss forward does).
+            attachments.with_env(self.env(su=False)).check_access('read')
         if len(text) > 2000 or (not text and not attachments):
             raise ValidationError(
                 _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
@@ -622,9 +623,13 @@ class ZaloConversation(models.Model):
             return
         from_discuss = self.env.context.get('_zalo_skip_forward')
         if from_discuss:
-            post_id = self.env.context.get('_zalo_discuss_message_id')
-            if post_id:
-                sent[0].mail_message_id = post_id
+            # The context can come from an RPC call: link only the sender's own
+            # post in this conversation's channel.
+            post = self.env['mail.message'].sudo().browse(
+                self.env.context.get('_zalo_discuss_message_id') or []).exists()
+            if (post and post.model == 'discuss.channel' and post.res_id == self._mail_channel_id.id
+                    and post.author_id == self.env.user.partner_id):
+                sent[0].mail_message_id = post.id
             return
         # Odoo 19 message_post takes HTML as Markup; the text is escaped first.
         post_kwargs = {

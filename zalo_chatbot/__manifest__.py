@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Zalo Chatbot Inbox",
-    "version": "19.0.2.4.0",
+    "version": "19.0.2.4.1",
     "category": "Productivity/Discuss",
     "summary": "Answer Zalo customers from Odoo: shared inbox with per-bot roles, auto-assignment, Discuss integration, audit log (Zalo Bot Platform)",
     "description": """

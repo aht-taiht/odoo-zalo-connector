@@ -15,7 +15,7 @@ goes as caption of the first one; each one is a message of its own.
 """
 from unittest.mock import MagicMock, patch
 
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
 from odoo.tests import tagged
 
 from ..services.zalo_bot_api import ZaloBotPlatformService
@@ -142,3 +142,27 @@ class TestOutboundMedia(_ZaloCase):
         last = channel.message_ids.sorted('id')[-1]
         self.assertIn('File quá lớn', str(last.body))
         self.assertIn('bao-gia.pdf', str(last.body))
+
+    def test_discuss_post_cannot_send_a_file_its_author_may_not_read(self):
+        foreign = self.env['ir.attachment'].create({
+            'name': 'hop-dong-bot-b.pdf', 'raw': b'%PDF secret', 'mimetype': 'application/pdf',
+            'res_model': 'zalo.conversation', 'res_id': self.conv_b.id})
+        api = MagicMock(**{'send_file.return_value': OK})
+        channel = self.conv_a._mail_channel_id
+        channel.sudo().add_members(partner_ids=self.agent.partner_id.ids)
+        with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
+            try:
+                channel.with_user(self.agent).message_post(
+                    body='xem', message_type='comment', attachment_ids=foreign.ids)
+            except AccessError:
+                pass
+        api.send_file.assert_not_called()
+
+    def test_a_reply_links_only_to_its_own_discuss_post(self):
+        foreign_post = self.conv_b._mail_channel_id.sudo().message_post(body='bài của bot B')
+        api = MagicMock(**{'send_message.return_value': OK})
+        with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
+            sent = self.conv_a.with_user(self.agent).with_context(
+                _zalo_skip_forward=True, _zalo_discuss_message_id=foreign_post.id,
+            ).action_send_text('x')
+        self.assertNotEqual(sent.mail_message_id, foreign_post)
