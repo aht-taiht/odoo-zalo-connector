@@ -342,6 +342,9 @@ class ZaloConversation(models.Model):
                     "%(user)s is not an agent of chatbot %(bot)s.",
                     user=agent.display_name, bot=conv.chatbot_id.name,
                 ))
+            previous = conv.assigned_agent_id
+            if previous and previous != agent:
+                conv._zalo_leave_channel(previous)
             # Dùng sudo() cho write — đã authorize qua _check_user_access
             # Odoo ACL chỉ là layer 1, layer 2 là chatbot access
             conv.sudo().write({
@@ -939,10 +942,23 @@ class ZaloConversation(models.Model):
             raise AccessError(e.args[0] if e.args else _("Access Denied")) from None
         return result
 
+    def _zalo_leave_channel(self, user):
+        """A former assignee stops receiving the customer's messages in Discuss,
+        unless they may see every conversation of the bot anyway."""
+        channel = self._mail_channel_id
+        if not channel or not user.partner_id:
+            return
+        if user.has_group('zalo_chatbot.group_admin') or \
+                self.chatbot_id._get_user_role(user) in ('admin', 'supervisor'):
+            return
+        channel.sudo().channel_member_ids.filtered(lambda m: m.partner_id == user.partner_id).unlink()
+
     def _unassign(self):
         """Back to the queue (the assignee was cleared on the form)."""
         self._check_user_access('assign')
         for conv in self:
+            if conv.assigned_agent_id:
+                conv._zalo_leave_channel(conv.assigned_agent_id)
             conv.sudo().write({
                 'assigned_agent_id': False,
                 'assigned_at': False,

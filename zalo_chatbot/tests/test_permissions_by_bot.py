@@ -110,3 +110,26 @@ class TestPermissionsByBot(_ZaloCase):
         self.assertIn(self.agent2.partner_id, self.conv_free._mail_channel_id.channel_member_ids.partner_id)
         self.assertTrue(self.env['zalo.chatbot.audit'].search([
             ('conversation_id', '=', self.conv_free.id), ('action', '=', 'conversation_assigned')]))
+
+    # --- a former assignee stops receiving the customer's messages ---
+
+    def _channel_partners(self, conv):
+        return conv._mail_channel_id.sudo().channel_member_ids.partner_id
+
+    def test_reassigning_removes_the_former_agent_from_the_channel(self):
+        self.conv_free.with_user(self.supervisor).action_assign(self.agent)
+        self.assertIn(self.agent.partner_id, self._channel_partners(self.conv_free))
+        self.conv_free.with_user(self.supervisor).write({'assigned_agent_id': self.agent2.id})
+        self.assertNotIn(self.agent.partner_id, self._channel_partners(self.conv_free))
+        self.assertIn(self.agent2.partner_id, self._channel_partners(self.conv_free))
+
+    def test_unassigning_removes_the_former_agent_from_the_channel(self):
+        self.conv_free.with_user(self.supervisor).action_assign(self.agent)
+        self.conv_free.with_user(self.supervisor).write({'assigned_agent_id': False})
+        self.assertNotIn(self.agent.partner_id, self._channel_partners(self.conv_free))
+        self.assertEqual(self.conv_free.state, 'open')
+
+    def test_a_former_assignee_who_sees_the_whole_bot_stays(self):
+        self.conv_free.with_user(self.supervisor).action_assign(self.supervisor)
+        self.conv_free.with_user(self.supervisor).write({'assigned_agent_id': self.agent2.id})
+        self.assertIn(self.supervisor.partner_id, self._channel_partners(self.conv_free))
