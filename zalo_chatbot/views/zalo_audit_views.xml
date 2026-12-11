@@ -8,7 +8,7 @@
         <field name="name">zalo.chatbot.audit.tree</field>
         <field name="model">zalo.chatbot.audit</field>
         <field name="arch" type="xml">
-            <list string="Audit Log" decoration-muted="actor_type=='system'" create="0">
+            <tree string="Audit Log" decoration-muted="actor_type=='system'" create="0">
                 <field name="created_at" string="Thời gian" widget="datetime"/>
                 <field name="action" string="Hành động" widget="badge"
                        decoration-info="action in ('message_sent', 'config_created', 'webhook_registered')"
@@ -22,7 +22,7 @@
                 <field name="chatbot_id" string="Chatbot" optional="show"/>
                 <field name="conversation_id" string="Conversation" optional="show"/>
                 <field name="details" string="Chi tiết" optional="show"/>
-            </list>
+            </tree>
         </field>
     </record>
 </odoo>

@@ -8,7 +8,7 @@
         <field name="name">zalo.message.tree</field>
         <field name="model">zalo.message</field>
         <field name="arch" type="xml">
-            <list string="Messages">
+            <tree string="Messages">
                 <field name="sent_at" string="Thời gian" widget="datetime"/>
                 <field name="conversation_id" string="Conversation"/>
                 <field name="direction" string="Chiều"/>
@@ -20,7 +20,7 @@
                        decoration-danger="state == 'failed'"
                        decoration-muted="state == 'skipped'"/>
                 <field name="text_content" string="Nội dung"/>
-            </list>
+            </tree>
         </field>
     </record>
 </odoo>

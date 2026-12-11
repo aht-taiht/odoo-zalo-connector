@@ -13,5 +13,5 @@ def _post_init_hook(env):
     """
     admin_user = env.ref('base.user_admin', raise_if_not_found=False)
     group_admin = env.ref('zalo_chatbot.group_admin', raise_if_not_found=False)
-    if admin_user and group_admin and group_admin not in admin_user.all_group_ids:
-        admin_user.write({'group_ids': [(4, group_admin.id)]})
+    if admin_user and group_admin and group_admin not in admin_user.groups_id:
+        admin_user.write({'groups_id': [(4, group_admin.id)]})

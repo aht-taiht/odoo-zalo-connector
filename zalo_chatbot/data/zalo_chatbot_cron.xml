@@ -3,11 +3,11 @@
     <data noupdate="1">
 
         <!-- ============================================== -->
-        <!-- Cron Jobs (Cycle 22) - Odoo 19 API            -->
+        <!-- Cron Jobs (Cycle 22) - Odoo 17 API            -->
         <!-- Spec: FRS §7                                 -->
-        <!-- Odoo 19: ir.cron _inherits ir.actions.server  -->
-        <!-- → fields: name, model_id, state, code        -->
-        <!-- → KHÔNG có numbercall (bỏ từ Odoo 19)       -->
+        <!-- Odoo 17: ir.cron _inherits ir.actions.server  -->
+        <!-- → numbercall defaults to 1 (run once): -1    -->
+        <!--   keeps the job running, as in Odoo 19       -->
         <!-- ============================================== -->
 
         <!-- §7.1 Health Check — every 5 minutes -->
@@ -18,6 +18,7 @@
             <field name="code">model._cron_health_check()</field>
             <field name="interval_number">5</field>
             <field name="interval_type">minutes</field>
+            <field name="numbercall">-1</field>
             <field name="active" eval="True"/>
             <field name="priority">10</field>
         </record>
@@ -30,6 +31,7 @@
             <field name="code">model._cron_refresh_oa_token()</field>
             <field name="interval_number">1</field>
             <field name="interval_type">hours</field>
+            <field name="numbercall">-1</field>
             <field name="active" eval="True"/>
             <field name="priority">5</field>
         </record>
@@ -42,6 +44,7 @@
             <field name="code">model._cron_archive_old()</field>
             <field name="interval_number">1</field>
             <field name="interval_type">days</field>
+            <field name="numbercall">-1</field>
             <field name="active" eval="True"/>
             <field name="priority">20</field>
         </record>
@@ -54,6 +57,7 @@
             <field name="code">model._cron_notify_stale_unassigned()</field>
             <field name="interval_number">10</field>
             <field name="interval_type">minutes</field>
+            <field name="numbercall">-1</field>
             <field name="active" eval="True"/>
             <field name="priority">15</field>
         </record>

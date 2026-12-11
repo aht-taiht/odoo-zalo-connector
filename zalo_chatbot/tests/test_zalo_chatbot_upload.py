@@ -42,7 +42,7 @@ class TestUploadController(HttpCase):
 
     def _csrf(self):
         import re
-        return re.search(r'csrf_token: "([^"]+)"', self.url_open('/odoo').text).group(1)
+        return re.search(r'csrf_token: "([^"]+)"', self.url_open('/web').text).group(1)
 
     def test_upload_image_creates_attachment(self):
         """Upload small PNG creates ir.attachment."""

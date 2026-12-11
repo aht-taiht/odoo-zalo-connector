@@ -62,10 +62,15 @@ class TestComposerWiring(TransactionCase):
 
     def test_chat_thread_keeps_bus_subscription(self):
         src, _ = self._read("static/src/views/chat_thread/chat_thread.js")
-        self.assertIn('this.busService.subscribe("zalo_chatbot/notification"', src)
+        # Odoo 17: bus_service has no unsubscribe() and is not reachable through
+        # useService(); the "notification" event carries every notification
+        # and its listener can be removed.
+        self.assertIn('this.env.services.bus_service', src)
+        self.assertIn('this.busService.addEventListener("notification", this._onBusNotifications)', src)
+        self.assertIn('type === "zalo_chatbot/notification"', src)
         # No string channel: any session could subscribe to it.
         self.assertNotIn("addChannel", src)
-        self.assertIn("this.busService.unsubscribe(", src)
+        self.assertIn('this.busService.removeEventListener("notification", this._onBusNotifications)', src)
         self.assertIn("onWillUnmount", src)
 
     # ------------------------------------------------------------------

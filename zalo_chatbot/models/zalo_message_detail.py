@@ -52,7 +52,8 @@ class ZaloMessageDetail(models.Model):
         help='Zalo user ID gửi message',
     )
 
-    _zalo_message_id_unique = models.Constraint(
+    _sql_constraints = [(
+        'zalo_message_id_unique',
         'UNIQUE(chatbot_id, zalo_message_id)',
         'Zalo message ID phải unique trong 1 chatbot (idempotency).',
-    )
+    )]

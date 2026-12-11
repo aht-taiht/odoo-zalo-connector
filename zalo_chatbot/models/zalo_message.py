@@ -145,11 +145,12 @@ class ZaloMessage(models.Model):
         help='Mirror link to canonical mail.message record.',
     )
 
-    # ===== SQL Constraints (Odoo 19: dùng models.Constraint) =====
-    _zalo_message_unique_zalo_id = models.Constraint(
+    # ===== SQL Constraints (Odoo 17: _sql_constraints) =====
+    _sql_constraints = [(
+        'zalo_message_unique_zalo_id',
         'UNIQUE(conversation_id, message_id)',
         'Mỗi message_id chỉ tồn tại 1 lần trong conversation (idempotency).',
-    )
+    )]
 
     # ===== Overrides =====
     _INTERNAL_LINKS = ('message_id', 'mail_message_id', 'attachment_ids')

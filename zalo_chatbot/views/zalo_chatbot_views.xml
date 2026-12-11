@@ -62,19 +62,19 @@
                         </page>
                         <page string="Access Control" name="access">
                             <field name="member_ids">
-                                <list editable="bottom">
+                                <tree editable="bottom">
                                     <field name="user_id"/>
                                     <field name="role" widget="selection"/>
                                     <field name="active" widget="boolean_toggle"/>
-                                </list>
+                                </tree>
                             </field>
                             <separator string="Group Access"/>
                             <field name="access_group_ids">
-                                <list editable="bottom">
+                                <tree editable="bottom">
                                     <field name="group_id"/>
                                     <field name="role" widget="selection"/>
                                     <field name="active" widget="boolean_toggle"/>
-                                </list>
+                                </tree>
                             </field>
                         </page>
                         <page string="Inbox" name="inbox">
@@ -93,7 +93,7 @@
         <field name="name">zalo.chatbot.tree</field>
         <field name="model">zalo.chatbot</field>
         <field name="arch" type="xml">
-            <list string="Zalo Chatbots">
+            <tree string="Zalo Chatbots">
                 <field name="name"/>
                 <field name="type"/>
                 <field name="state" widget="badge"
@@ -103,7 +103,7 @@
                 <field name="active" widget="boolean_toggle"/>
                 <field name="auto_assign_mode"/>
                 <field name="company_id" groups="base.group_multi_company"/>
-            </list>
+            </tree>
         </field>
     </record>
 </odoo>

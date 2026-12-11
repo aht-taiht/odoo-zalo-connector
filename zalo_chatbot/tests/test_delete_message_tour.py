@@ -16,7 +16,7 @@ class TestDeleteMessageTour(HttpCase):
             Msg.create({'conversation_id': conv.id, 'direction': 'incoming', 'message_type': 'text',
                         'text_content': text, 'author_type': 'external'})
 
-        self.start_tour(f'/odoo/action-zalo_chatbot.action_zalo_conversation/{conv.id}',
+        self.start_tour(f'/web#action=zalo_chatbot.action_zalo_conversation&id={conv.id}&view_type=form',
                         'zalo_delete_message_tour', login='admin')
 
         self.assertEqual(Msg.search([('conversation_id', '=', conv.id)]).mapped('text_content'), ['tin giữ lại'])

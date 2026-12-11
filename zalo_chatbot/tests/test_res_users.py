@@ -17,7 +17,7 @@ def _create_test_user(env, login, name):
     return env['res.users'].create({
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     })
 
 
@@ -75,7 +75,7 @@ class TestResUsersZaloChatbotIds(TransactionCase):
     def test_zalo_chatbot_ids_from_group(self):
         """User thuộc group có access → zalo_chatbot_ids phải chứa chatbot đó."""
         group = self.env['res.groups'].create({'name': 'ResUsers Test Group'})
-        self.user_group.write({'group_ids': [(4, group.id)]})
+        self.user_group.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.bot_b.id,
             'group_id': group.id,
@@ -91,7 +91,7 @@ class TestResUsersZaloChatbotIds(TransactionCase):
     def test_zalo_chatbot_ids_dedup_member_and_group_same_bot(self):
         """User có cả member + group cho cùng 1 bot → chỉ count 1 (Many2many dedup)."""
         group = self.env['res.groups'].create({'name': 'ResUsers Dedup Group'})
-        self.user_both.write({'group_ids': [(4, group.id)]})
+        self.user_both.write({'groups_id': [(4, group.id)]})
         # Member path
         self.env['zalo.chatbot.member'].create({
             'chatbot_id': self.bot_c.id,
@@ -114,7 +114,7 @@ class TestResUsersZaloChatbotIds(TransactionCase):
     def test_zalo_chatbot_ids_combines_member_and_group(self):
         """User có member bot_a + group bot_b → ids chứa cả 2."""
         group = self.env['res.groups'].create({'name': 'ResUsers Combined Group'})
-        self.user_both.write({'group_ids': [(4, group.id)]})
+        self.user_both.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.member'].create({
             'chatbot_id': self.bot_a.id,
             'user_id': self.user_both.id,

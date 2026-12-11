@@ -19,11 +19,11 @@ def _create_test_user(env, login, name, group_xml_ids=None):
     vals = {
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     }
     if group_xml_ids:
         for xml_id in group_xml_ids:
-            vals['group_ids'].append((4, env.ref(xml_id).id))
+            vals['groups_id'].append((4, env.ref(xml_id).id))
     return env['res.users'].create(vals)
 
 
@@ -249,7 +249,7 @@ class TestZaloConversationRecordRuleGroupAccess(TransactionCase):
             cls.env, 'rr_group_user', 'User in CSKH Group',
             group_xml_ids=['zalo_chatbot.group_agent'],
         )
-        cls.user_group_member.write({'group_ids': [(4, cls.group_cskh.id)]})
+        cls.user_group_member.write({'groups_id': [(4, cls.group_cskh.id)]})
         # Group có access vào bot_x
         cls.env['zalo.chatbot.group.access'].create({
             'chatbot_id': cls.bot_x.id,

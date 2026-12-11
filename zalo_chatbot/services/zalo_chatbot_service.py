@@ -87,8 +87,9 @@ class ZaloChatbotService:
             return member.role
 
         # 2. Check Group path (per-group) — fallback
-        # all_group_ids: a team granted through an implied group counts too
-        user_group_ids = user.all_group_ids.ids
+        # Odoo 17: groups_id holds the implied groups, so a team granted
+        # through an implied group counts too
+        user_group_ids = user.groups_id.ids
         if not user_group_ids:
             return None
 
@@ -124,8 +125,9 @@ class ZaloChatbotService:
             ('chatbot_id', '=', self.chatbot.id),
             ('active', '=', True),
         ]).mapped('group_id')
-        # all_user_ids: a role given to a group counts for the groups implying it.
-        candidates = (members | groups.sudo().all_user_ids).filtered('active')
+        # Odoo 17: res.groups.users includes the users of the groups implying it,
+        # so a role given to a group counts for them too.
+        candidates = (members | groups.sudo().users).filtered('active')
         # The role decides, as everywhere else: a member record wins over the
         # groups (a read-only member is no agent whatever their team).
         return candidates.filtered(lambda u: self.get_user_role(u) in ('admin', 'supervisor', 'agent'))

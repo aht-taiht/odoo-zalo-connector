@@ -5,14 +5,14 @@
         <record id="action_zalo_chatbot" model="ir.actions.act_window">
             <field name="name">Zalo Chatbots</field>
             <field name="res_model">zalo.chatbot</field>
-            <field name="view_mode">list,form</field>
+            <field name="view_mode">tree,form</field>
         </record>
 
         <!-- Action: Open Conversations Inbox -->
         <record id="action_zalo_conversation_inbox" model="ir.actions.act_window">
             <field name="name">Inbox</field>
             <field name="res_model">zalo.conversation</field>
-            <field name="view_mode">kanban,list,form</field>
+            <field name="view_mode">kanban,tree,form</field>
             <field name="context">{'search_default_state_open': 1}</field>
         </record>
 
@@ -20,21 +20,21 @@
         <record id="action_zalo_conversation" model="ir.actions.act_window">
             <field name="name">Conversations</field>
             <field name="res_model">zalo.conversation</field>
-            <field name="view_mode">list,form</field>
+            <field name="view_mode">tree,form</field>
         </record>
 
         <!-- Action: Open Messages (audit) -->
         <record id="action_zalo_message" model="ir.actions.act_window">
             <field name="name">Messages</field>
             <field name="res_model">zalo.message</field>
-            <field name="view_mode">list,form</field>
+            <field name="view_mode">tree,form</field>
         </record>
 
         <!-- Action: Open Audit Log -->
         <record id="action_zalo_audit" model="ir.actions.act_window">
             <field name="name">Audit Log</field>
             <field name="res_model">zalo.chatbot.audit</field>
-            <field name="view_mode">list,form</field>
+            <field name="view_mode">tree,form</field>
         </record>
 
         <!-- Menu Structure -->

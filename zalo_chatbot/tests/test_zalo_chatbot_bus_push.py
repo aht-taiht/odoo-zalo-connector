@@ -46,7 +46,7 @@ class TestZaloChatbotBusPush(TransactionCase):
         })
         cls.agent = cls.env['res.users'].create({
             'name': 'Bus Agent', 'login': 'bus_agent',
-            'group_ids': [(4, cls.env.ref('base.group_user').id)],
+            'groups_id': [(4, cls.env.ref('base.group_user').id)],
         })
         cls.env['zalo.chatbot.member'].create({
             'chatbot_id': cls.chatbot.id, 'user_id': cls.agent.id, 'role': 'agent',

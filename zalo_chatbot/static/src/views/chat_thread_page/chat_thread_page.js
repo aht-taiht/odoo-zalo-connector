@@ -17,7 +17,7 @@ import { ZaloChatbotChatThread } from "@zalo_chatbot/views/chat_thread/chat_thre
  * Action context:
  *   - conversation_id: ID của zalo.conversation cần hiển thị
  *
- * URL example: /odoo/action-zalo_chatbot_chat_thread?conversation_id=1
+ * URL (Odoo 17): /web#action=zalo_chatbot_chat_thread&active_id=<conversation id>
  */
 export class ZaloChatbotChatThreadAction extends Component {
     static template = "zalo_chatbot.ChatThreadPage";
@@ -25,9 +25,9 @@ export class ZaloChatbotChatThreadAction extends Component {
 
     setup() {
         this.action = useService("action");
-        // After a page reload the router only restores the parent record of
-        // the URL (/odoo/action-x/<conversation id>/zalo_chatbot_chat_thread)
-        // as active_id.
+        // After a page reload the router only restores the conversation as
+        // active_id (Odoo 17 keeps active_id=<conversation id> in the URL hash
+        // when the chat is opened from the conversation's button).
         this.conversationId = this.props.action.context?.conversation_id
             || this.props.action.params?.conversation_id
             || this.props.action.context?.active_id

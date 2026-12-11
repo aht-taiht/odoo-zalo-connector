@@ -16,7 +16,7 @@ def _create_test_user(env, login, name):
     return env['res.users'].create({
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     })
 
 
@@ -68,7 +68,7 @@ class TestZaloChatbotGetEligibleAgents(TransactionCase):
     def test_get_eligible_agents_includes_group_users(self):
         """User thuộc group có access cũng phải được eligible."""
         group = self.env['res.groups'].create({'name': 'CSKH Agents Group'})
-        self.agent_a.write({'group_ids': [(4, group.id)]})
+        self.agent_a.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.chatbot.id,
             'group_id': group.id,

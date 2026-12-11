@@ -1,10 +1,12 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
+import { steps17 } from "./tour_compat";
 
 // A refused upload must give the paperclip back (it kept spinning).
 registry.category("web_tour.tours").add("zalo_upload_refused_tour", {
-    steps: () => [
+    test: true,
+    steps: () => steps17([
         {
             content: "Open the chat screen",
             trigger: "button[name='action_open_chat_thread']",
@@ -30,5 +32,5 @@ registry.category("web_tour.tours").add("zalo_upload_refused_tour", {
             content: "The paperclip is back",
             trigger: ".o_zalo_attach:not([disabled]) .fa-paperclip",
         },
-    ],
+    ]),
 });

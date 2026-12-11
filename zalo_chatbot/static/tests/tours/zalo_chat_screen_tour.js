@@ -1,10 +1,12 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
+import { steps17 } from "./tour_compat";
 
 // What an agent sees on the chat screen.
 registry.category("web_tour.tours").add("zalo_chat_screen_tour", {
-    steps: () => [
+    test: true,
+    steps: () => steps17([
         {
             content: "Open the chat screen",
             trigger: "button[name='action_open_chat_thread']",
@@ -48,7 +50,7 @@ registry.category("web_tour.tours").add("zalo_chat_screen_tour", {
             trigger: ".o_zalo_file_card:contains('bao-gia.pdf'):contains('KB')",
         },
         {
-            content: "Bubbles are painted (Odoo 19 declares no --bs-* CSS variables)",
+            content: "Bubbles are painted (the colours come from Odoo's SCSS variables)",
             trigger: ".o_zalo_msg_outgoing .o_message_bubble",
             run() {
                 const style = getComputedStyle(this.anchor);
@@ -67,5 +69,5 @@ registry.category("web_tour.tours").add("zalo_chat_screen_tour", {
                 }
             },
         },
-    ],
+    ]),
 });

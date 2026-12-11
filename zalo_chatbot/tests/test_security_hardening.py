@@ -19,7 +19,7 @@ def _user(env, login, groups=()):
     return env['res.users'].create({
         'name': login,
         'login': login,
-        'group_ids': [(4, env.ref('base.group_user').id)]
+        'groups_id': [(4, env.ref('base.group_user').id)]
         + [(4, env.ref(g).id) for g in groups],
     })
 
@@ -246,7 +246,7 @@ class TestSupervisorAlerts(_ZaloCase):
     def test_group_supervisors_resolved(self):
         group = self.env['res.groups'].create({'name': 'Hardening CS team'})
         lead = _user(self.env, 'hard_lead', ['zalo_chatbot.group_supervisor'])
-        lead.group_ids = [(4, group.id)]
+        lead.groups_id = [(4, group.id)]
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.bot_a.id, 'group_id': group.id, 'role': 'supervisor'})
         self.assertIn(lead, self.bot_a._get_supervisors())
@@ -302,7 +302,7 @@ class TestWebhookAndUpload(HttpCase):
         _user(cls.env, 'hard_http_employee').write({'password': 'hard_http_employee'})
 
     def _csrf(self):
-        html = self.url_open('/odoo').text
+        html = self.url_open('/web').text
         return re.search(r'csrf_token: "([^"]+)"', html).group(1)
 
     def test_webhook_without_configured_secret_rejected(self):
@@ -335,22 +335,22 @@ class TestRoleGroupSync(TransactionCase):
         bot = self.env['zalo.chatbot'].create({'name': 'Sync', 'type': 'personal', 'bot_token': '1:s'})
         user = _user(self.env, 'sync_agent')
         self.env['zalo.chatbot.member'].create({'chatbot_id': bot.id, 'user_id': user.id, 'role': 'agent'})
-        self.assertIn(self.env.ref('zalo_chatbot.group_agent'), user.all_group_ids)
+        self.assertIn(self.env.ref('zalo_chatbot.group_agent'), user.groups_id)
 
     def test_group_access_role_implies_group(self):
         bot = self.env['zalo.chatbot'].create({'name': 'Sync G', 'type': 'personal', 'bot_token': '1:g'})
         team = self.env['res.groups'].create({'name': 'Sync team'})
         user = _user(self.env, 'sync_team_member')
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.env['zalo.chatbot.group.access'].create({'chatbot_id': bot.id, 'group_id': team.id, 'role': 'supervisor'})
-        self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.all_group_ids)
+        self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.groups_id)
 
     def test_bot_admin_role_is_not_global_admin(self):
         bot = self.env['zalo.chatbot'].create({'name': 'Sync A', 'type': 'personal', 'bot_token': '1:a'})
         user = _user(self.env, 'sync_bot_admin')
         self.env['zalo.chatbot.member'].create({'chatbot_id': bot.id, 'user_id': user.id, 'role': 'admin'})
-        self.assertNotIn(self.env.ref('zalo_chatbot.group_admin'), user.all_group_ids)
-        self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.all_group_ids)
+        self.assertNotIn(self.env.ref('zalo_chatbot.group_admin'), user.groups_id)
+        self.assertIn(self.env.ref('zalo_chatbot.group_supervisor'), user.groups_id)
 
 
 @tagged('post_install', '-at_install', 'zalo_chatbot')

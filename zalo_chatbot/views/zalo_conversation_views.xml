@@ -86,7 +86,7 @@
                 <field name="last_message_at"/>
                 <field name="last_message_preview"/>
                 <templates>
-                    <t t-name="card">
+                    <t t-name="kanban-box">
                         <div t-attf-class="oe_kanban_card oe_kanban_global_click
                                              #{record.is_protected_user.raw_value ? 'o_zalo_protected' : ''}">
                             <div class="o_kanban_card_header">
@@ -135,7 +135,7 @@
         <field name="name">zalo.conversation.tree</field>
         <field name="model">zalo.conversation</field>
         <field name="arch" type="xml">
-            <list string="Conversations">
+            <tree string="Conversations">
                 <field name="name"/>
                 <field name="external_user_name"/>
                 <field name="linked_user_id" optional="show"
@@ -148,7 +148,7 @@
                 <field name="unread_count" string="Unread"/>
                 <field name="last_message_at"/>
                 <field name="last_message_preview"/>
-            </list>
+            </tree>
         </field>
     </record>
 

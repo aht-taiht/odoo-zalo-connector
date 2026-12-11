@@ -373,7 +373,9 @@ class ZaloChatbot(models.Model):
             dict: notification action
         """
         self.ensure_one()
-        self.check_access('write')  # buttons are hidden by groups, RPC is not
+        # buttons are hidden by groups, RPC is not
+        self.check_access_rights('write')
+        self.check_access_rule('write')
         webhook_secret = self.sudo().webhook_secret
         if not webhook_secret:
             raise ValidationError(_("Vui lòng set webhook_secret trước."))
@@ -412,7 +414,9 @@ class ZaloChatbot(models.Model):
     def action_test_connection(self):
         """Test connection tới Zalo API."""
         self.ensure_one()
-        self.check_access('write')  # buttons are hidden by groups, RPC is not
+        # buttons are hidden by groups, RPC is not
+        self.check_access_rights('write')
+        self.check_access_rule('write')
         api_service = self._get_oa_safe_api_service()
         result = api_service.get_me()
         if result.get('ok'):
@@ -551,7 +555,7 @@ class ZaloChatbot(models.Model):
             ('active', '=', True),
         ])
         for ga in group_accesses:
-            # Odoo 19: res.groups.users is gone; all_user_ids includes implied members.
-            group_users |= ga.group_id.all_user_ids
+            # Odoo 17: res.groups.users includes the users given it through implied groups.
+            group_users |= ga.group_id.users
 
         return (members | group_users).filtered('active')

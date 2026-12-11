@@ -51,7 +51,7 @@
             <field name="domain_force">[
                 '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
                 '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
             <field name="perm_read" eval="True"/>
@@ -65,7 +65,7 @@
             <field name="domain_force">[
                 '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '|', ('assigned_agent_id', '=', user.id), ('assigned_agent_id', '=', False)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -80,7 +80,7 @@
             <field name="domain_force">[
                 '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
                 ('assigned_agent_id', '=', user.id)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -95,7 +95,7 @@
             <field name="domain_force">[
                 '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['readonly'])]),
                 '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
                 ('assigned_agent_id', '=', user.id)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -135,7 +135,7 @@
             <field name="domain_force">[
                 '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
                 '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
             <field name="perm_read" eval="True"/>
@@ -149,7 +149,7 @@
             <field name="domain_force">[
                 '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '|', ('conversation_id.assigned_agent_id', '=', user.id), ('conversation_id.assigned_agent_id', '=', False)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -164,7 +164,7 @@
             <field name="domain_force">[
                 '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['agent'])]),
                 '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['agent'])]),
                 ('conversation_id.assigned_agent_id', '=', user.id)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -179,7 +179,7 @@
             <field name="domain_force">[
                 '|', ('conversation_id.chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['readonly'])]),
                 '&amp;', ('conversation_id.chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
+                ('conversation_id.chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['readonly'])]),
                 ('conversation_id.assigned_agent_id', '=', user.id)
             ]</field>
             <field name="groups" eval="[(4, ref('group_readonly'))]"/>
@@ -204,7 +204,7 @@
             <field name="domain_force">[
                 '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
                 '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
-                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.groups_id.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
             ]</field>
             <field name="groups" eval="[(4, ref('group_supervisor'))]"/>
         </record>

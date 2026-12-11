@@ -1,10 +1,12 @@
 /** @odoo-module **/
 
 import { registry } from "@web/core/registry";
+import { steps17 } from "./tour_compat";
 
 // A supervisor deletes a customer's message from the chat screen.
 registry.category("web_tour.tours").add("zalo_delete_message_tour", {
-    steps: () => [
+    test: true,
+    steps: () => steps17([
         {
             content: "Open the chat screen",
             trigger: "button[name='action_open_chat_thread']",
@@ -32,5 +34,5 @@ registry.category("web_tour.tours").add("zalo_delete_message_tour", {
             content: "The other message stays",
             trigger: ".o_message_bubble:contains('tin giữ lại')",
         },
-    ],
+    ]),
 });

@@ -13,10 +13,11 @@ import { ZaloChatbotMessageList } from "@zalo_chatbot/views/chat_thread/message_
  * Hiển thị messages trong 1 conversation, input để reply.
  * Subscribe bus.bus để nhận message mới realtime.
  *
- * Cycle 45c fix: dùng bus_service.subscribe() thay vì useBus() trên env.bus
- * - Odoo's bus_service triggers 'notification' event (type cố định)
- * - Channel `zalo_chatbot_<bot_id>` chỉ là filter bên trong payload
- * - Phải subscribe 'notification' + filter channel trong callback
+ * Odoo 17: listens to bus_service's "notification" event and keeps the
+ * "zalo_chatbot/notification" ones. 17's bus_service has no unsubscribe()
+ * (subscribe() cannot be undone) and is not reachable through useService()
+ * (its `async: true` metadata is not a method list): the listener is added
+ * on env.services.bus_service and removed when the screen closes.
  *
  * C19 refactor: delegates rendering to <MessageList> + input to <Composer>.
  * Per Design §3.4, the parent (ChatThread) is just an orchestrator that wires
@@ -38,7 +39,7 @@ export class ZaloChatbotChatThread extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.busService = useService("bus_service");
+        this.busService = this.env.services.bus_service;
         this.dialog = useService("dialog");
 
         this.state = useState({
@@ -52,20 +53,22 @@ export class ZaloChatbotChatThread extends Component {
 
         // The server sends "zalo_chatbot/notification" to each agent's own
         // partner channel, which every logged-in session already listens to.
-        this._busSubscriptionCallback = (payload, { id: notifId }) => {
-            this._onBusNotification(payload, notifId);
+        // The "notification" event carries a batch of {type, payload, id}.
+        this._onBusNotifications = ({ detail: notifications }) => {
+            for (const { type, payload, id } of notifications || []) {
+                if (type === "zalo_chatbot/notification") {
+                    this._onBusNotification(payload, id);
+                }
+            }
         };
-        this.busService.subscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
+        this.busService.addEventListener("notification", this._onBusNotifications);
 
         onMounted(async () => {
             await this.loadConversation();
         });
 
         onWillUnmount(() => {
-            // Cleanup subscription
-            if (this._busSubscriptionCallback) {
-                this.busService.unsubscribe("zalo_chatbot/notification", this._busSubscriptionCallback);
-            }
+            this.busService.removeEventListener("notification", this._onBusNotifications);
         });
     }
 

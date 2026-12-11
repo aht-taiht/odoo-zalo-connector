@@ -26,7 +26,7 @@ def _create_test_user(env, login, name):
     return env['res.users'].create({
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     })
 
 
@@ -371,3 +371,16 @@ class TestCronNotifyStaleUnassigned(TransactionCase):
         # Verify state vẫn 'open' (cron chỉ notify, không assign)
         conv.invalidate_recordset()
         self.assertEqual(conv.state, 'open')
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestCronRecordsRepeat(TransactionCase):
+    """The four jobs keep running. Odoo 17's ir.cron runs a job ``numbercall``
+    times (default 1) and then deactivates it; Odoo 19 has no such limit."""
+
+    def test_crons_run_without_limit(self):
+        for xml_id in ('cron_health_check', 'cron_refresh_oa_token',
+                       'cron_archive_old', 'cron_notify_stale_unassigned'):
+            cron = self.env.ref(f'zalo_chatbot.{xml_id}')
+            self.assertTrue(cron.active, xml_id)
+            self.assertEqual(cron.numbercall, -1, xml_id)

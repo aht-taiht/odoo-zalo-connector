@@ -4,8 +4,9 @@
  * - Font neo: Odoo's own backend font. This app installs on other people's Odoo,
  *   it must read as part of their theme, not bring its own.
  * - Màu suy từ: Odoo's SCSS variables ($o-view-background-color, $o-action, $border-color,
- *   $text-muted), mixed as Odoo's own Discuss bubbles are. Odoo 19's backend declares no
- *   --bs-* CSS variables; its dark bundle recompiles these, so dark mode follows.
+ *   $text-muted), mixed as Odoo's own Discuss bubbles are. All exist in Odoo 17's web
+ *   primary variables and Bootstrap; a dark bundle (Enterprise) recompiles them, so dark
+ *   mode follows.
  * - Type: one ratio (1.2) around Odoo's body size: 1.2rem (customer), 1rem, 0.833rem
  *   (who, context, errors), 0.694rem (times, day labels, hints).
  * - Lệch có chủ đích: the day separator is the one editorial detail (a 1px rule

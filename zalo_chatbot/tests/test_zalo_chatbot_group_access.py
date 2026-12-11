@@ -135,11 +135,11 @@ class TestZaloChatbotGroupAccessInheritance(TransactionCase):
         cls.group = cls.env['res.groups'].create({
             'name': 'CSKH Agents Group',
         })
-        # User thuộc group (Odoo 19: group_ids, không phải groups_id)
+        # User thuộc group (Odoo 17: groups_id)
         cls.user = cls.env['res.users'].create({
             'name': 'Test Agent User',
             'login': 'test_agent_inherit',
-            'group_ids': [(4, cls.group.id)],
+            'groups_id': [(4, cls.group.id)],
         })
         cls.GroupAccess = cls.env['zalo.chatbot.group.access']
 
@@ -151,8 +151,8 @@ class TestZaloChatbotGroupAccessInheritance(TransactionCase):
             'role': 'supervisor',
         })
 
-        # User.group_ids phải chứa group (Odoo 19: group_ids, không phải groups_id)
-        self.assertIn(self.group, self.user.group_ids)
+        # User.groups_id phải chứa group (Odoo 17: groups_id)
+        self.assertIn(self.group, self.user.groups_id)
 
         # access_id phải có trong One2many access_group_ids của chatbot
         self.assertIn(access, self.chatbot.access_group_ids)

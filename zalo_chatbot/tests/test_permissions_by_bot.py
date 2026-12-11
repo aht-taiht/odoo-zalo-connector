@@ -61,7 +61,7 @@ class TestPermissionsByBot(_ZaloCase):
         Access.create({'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'supervisor', 'active': False})
         Access.create({'chatbot_id': self.bot_b.id, 'group_id': other.id, 'role': 'supervisor'})
         user = _user(self.env, 'perm_team', ['zalo_chatbot.group_supervisor'])
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.assertFalse(self._sees(user, self.conv_b))
 
     def test_active_access_group_opens_its_bot(self):
@@ -69,7 +69,7 @@ class TestPermissionsByBot(_ZaloCase):
         self.env['zalo.chatbot.group.access'].create(
             {'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'supervisor'})
         user = _user(self.env, 'perm_team_b', ['zalo_chatbot.group_supervisor'])
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.assertTrue(self._sees(user, self.conv_b))
         self.assertFalse(self._sees(user, self.conv_a))
 
@@ -133,3 +133,78 @@ class TestPermissionsByBot(_ZaloCase):
         self.conv_free.with_user(self.supervisor).action_assign(self.supervisor)
         self.conv_free.with_user(self.supervisor).write({'assigned_agent_id': self.agent2.id})
         self.assertIn(self.supervisor.partner_id, self._channel_partners(self.conv_free))
+
+
+@tagged('post_install', '-at_install', 'zalo_chatbot')
+class TestRulesSqlAndMemoryAgree(_ZaloCase):
+    """Odoo 17 checks the rules of a write/unlink in memory (check_access_rule
+    -> filtered_domain) but applies them in SQL to searches and reads. The
+    'any' / 'not any' rules must give the same answer both ways."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        Member = cls.env['zalo.chatbot.member']
+        Conv = cls.env['zalo.conversation']
+        # Supervisor on bot B, only an agent on bot A; a second agent; a read-only member.
+        cls.mixed = _user(cls.env, 'perm_agree_mixed', ['zalo_chatbot.group_agent'])
+        Member.create({'chatbot_id': cls.bot_b.id, 'user_id': cls.mixed.id, 'role': 'supervisor'})
+        Member.create({'chatbot_id': cls.bot_a.id, 'user_id': cls.mixed.id, 'role': 'agent'})
+        cls.agent2 = _user(cls.env, 'perm_agree_agent2', ['zalo_chatbot.group_agent'])
+        Member.create({'chatbot_id': cls.bot_a.id, 'user_id': cls.agent2.id, 'role': 'agent'})
+        cls.reader = _user(cls.env, 'perm_agree_reader', ['zalo_chatbot.group_readonly'])
+        Member.create({'chatbot_id': cls.bot_a.id, 'user_id': cls.reader.id, 'role': 'readonly'})
+        cls.conv_free = Conv.create({'chatbot_id': cls.bot_a.id, 'external_user_id': 'perm_agree_free'})
+        Conv.create({'chatbot_id': cls.bot_a.id, 'external_user_id': 'perm_agree_reader_cust',
+                     'assigned_agent_id': cls.reader.id, 'state': 'assigned'})
+        Access = cls.env['zalo.chatbot.group.access']
+        Group = cls.env['res.groups']
+        # Archived member: revoked.
+        cls.archived = _user(cls.env, 'perm_archived', ['zalo_chatbot.group_supervisor'])
+        Member.create({'chatbot_id': cls.bot_a.id, 'user_id': cls.archived.id, 'role': 'supervisor',
+                       'active': False})
+        # Supervisor of bot B through an active access group; an inactive one on bot A.
+        team = Group.create({'name': 'Agree team'})
+        idle = Group.create({'name': 'Agree idle team'})
+        Access.create({'chatbot_id': cls.bot_b.id, 'group_id': team.id, 'role': 'supervisor'})
+        Access.create({'chatbot_id': cls.bot_a.id, 'group_id': idle.id, 'role': 'supervisor', 'active': False})
+        cls.team_user = _user(cls.env, 'perm_agree_team', ['zalo_chatbot.group_supervisor'])
+        cls.team_user.groups_id = [(4, team.id), (4, idle.id)]
+        # Agent through a group on bot A, read-only through their member record: the member wins.
+        agents = Group.create({'name': 'Agree agents'})
+        Access.create({'chatbot_id': cls.bot_a.id, 'group_id': agents.id, 'role': 'agent'})
+        cls.overridden = _user(cls.env, 'perm_agree_override', ['zalo_chatbot.group_agent'])
+        cls.overridden.groups_id = [(4, agents.id)]
+        Member.create({'chatbot_id': cls.bot_a.id, 'user_id': cls.overridden.id, 'role': 'readonly'})
+        cls.group_agent = _user(cls.env, 'perm_agree_group_agent', ['zalo_chatbot.group_agent'])
+        cls.group_agent.groups_id = [(4, agents.id)]
+        cls.conv_group_agent = cls.env['zalo.conversation'].create({
+            'chatbot_id': cls.bot_a.id, 'external_user_id': 'perm_group_agent_cust',
+            'assigned_agent_id': cls.group_agent.id, 'state': 'assigned'})
+        cls.env['zalo.message'].create({
+            'conversation_id': cls.conv_free.id, 'direction': 'incoming', 'message_type': 'text',
+            'text_content': 'free', 'author_type': 'external'})
+        cls.env['zalo.message'].create({
+            'conversation_id': cls.conv_group_agent.id, 'direction': 'incoming', 'message_type': 'text',
+            'text_content': 'group agent', 'author_type': 'external'})
+
+    def test_sql_and_in_memory_rules_agree(self):
+        users = (self.agent | self.agent2 | self.supervisor | self.mixed | self.reader | self.employee
+                 | self.archived | self.team_user | self.overridden | self.group_agent)
+        outcomes = set()
+        for model in ('zalo.conversation', 'zalo.message'):
+            records = self.env[model].search([])
+            for user in users:
+                for operation in ('read', 'write'):
+                    as_user = records.with_user(user)
+                    in_sql = as_user._filter_access_rules(operation)
+                    in_memory = as_user._filter_access_rules_python(operation)
+                    self.assertEqual(
+                        set(in_sql.ids), set(in_memory.ids),
+                        f"{model} {operation} as {user.login}: SQL {sorted(in_sql.ids)} "
+                        f"!= in memory {sorted(in_memory.ids)}")
+                    outcomes.add((model, operation, bool(in_sql), len(in_sql) < len(records)))
+        # Not vacuous: each model and operation lets some records through and stops others.
+        for model in ('zalo.conversation', 'zalo.message'):
+            for operation in ('read', 'write'):
+                self.assertIn((model, operation, True, True), outcomes, (model, operation))

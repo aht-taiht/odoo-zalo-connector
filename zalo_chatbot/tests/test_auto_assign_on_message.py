@@ -49,14 +49,14 @@ class TestAutoAssignOnMessage(_ZaloCase):
         lead = self.env['res.groups'].create({'name': 'Auto lead', 'implied_ids': [(4, team.id)]})
         self.env['zalo.chatbot.group.access'].create({'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'agent'})
         user = _user(self.env, 'auto_lead_user', ['zalo_chatbot.group_agent'])
-        user.group_ids = [(4, lead.id)]
+        user.groups_id = [(4, lead.id)]
         self.assertIn(user, self.bot_b._get_eligible_agents())
 
     def test_read_only_member_is_not_eligible_through_a_group(self):
         team = self.env['res.groups'].create({'name': 'Auto team RO'})
         self.env['zalo.chatbot.group.access'].create({'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'agent'})
         user = _user(self.env, 'auto_ro_user', ['zalo_chatbot.group_readonly'])
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.env['zalo.chatbot.member'].create({'chatbot_id': self.bot_b.id, 'user_id': user.id, 'role': 'readonly'})
         self.assertNotIn(user, self.bot_b._get_eligible_agents())
 

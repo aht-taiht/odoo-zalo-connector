@@ -172,7 +172,7 @@ class ZaloConversation(models.Model):
              'Trống nếu chưa có Odoo account.',
     )
 
-    def _group_expand_states(self, states, domain):
+    def _group_expand_states(self, states, domain, order):
         """Inbox columns in workflow order, empty ones included (archived
         conversations stay out of the board)."""
         return ['open', 'assigned', 'waiting', 'closed']
@@ -440,11 +440,12 @@ class ZaloConversation(models.Model):
 
         return True
 
-    _zalo_conv_unique_external = models.Constraint(
+    _sql_constraints = [(
+        'zalo_conv_unique_external',
         'UNIQUE(chatbot_id, external_user_id)',
         'Mỗi external_user_id chỉ có 1 conversation trong 1 chatbot. '
         'Dùng conversation cũ hoặc chọn chatbot khác.'
-    )
+    )]
 
     # ===== Outbound service (Cycle 15) =====
 
@@ -477,7 +478,10 @@ class ZaloConversation(models.Model):
             attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
             # Only files the sender may read are sent; checked as the sender
             # even when called as superuser (the Discuss forward does).
-            attachments.with_env(self.env(su=False)).check_access('read')
+            # Odoo 17: ir.attachment.check() is the document-based access check.
+            as_sender = attachments.with_env(self.env(su=False))
+            as_sender.check_access_rights('read')
+            as_sender.check('read')
         if len(text) > 2000 or (not text and not attachments):
             raise ValidationError(
                 _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
@@ -989,7 +993,8 @@ class ZaloConversation(models.Model):
         Discuss and the webhook payloads of their jobs go too (the database
         cascade would skip that), then the conversation's own Discuss channel:
         a group channel that no other conversation uses."""
-        self.check_access('unlink')
+        self.check_access_rights('unlink')
+        self.check_access_rule('unlink')
         channels = self.sudo()._mail_channel_id.filtered(lambda c: c.channel_type == 'group')
         sharing = self.sudo().with_context(active_test=False).search([
             ('_mail_channel_id', 'in', channels.ids), ('id', 'not in', self.ids)])
@@ -1220,7 +1225,7 @@ class ZaloConversation(models.Model):
             'type': 'ir.actions.act_window',
             'name': _('All Conversations'),
             'res_model': 'zalo.conversation',
-            'view_mode': 'list,form,kanban',
+            'view_mode': 'tree,form,kanban',
             'domain': [('chatbot_id', 'in', accessible_bot_ids)],
             'context': {'search_default_group_by_state': 1},
             'help': _(

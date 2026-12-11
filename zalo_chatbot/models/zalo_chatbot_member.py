@@ -66,12 +66,13 @@ class ZaloChatbotMember(models.Model):
         store=True,
     )
 
-    # ===== SQL Constraints (Odoo 19: dùng models.Constraint) =====
-    _zalo_chatbot_member_unique = models.Constraint(
+    # ===== SQL Constraints (Odoo 17: _sql_constraints) =====
+    _sql_constraints = [(
+        'zalo_chatbot_member_unique',
         'UNIQUE(chatbot_id, user_id)',
         'Mỗi user chỉ có 1 member record trong 1 chatbot. '
         'Dùng record cũ hoặc xóa trước khi tạo mới.',
-    )
+    )]
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -94,5 +95,6 @@ class ZaloChatbotMember(models.Model):
         """
         for member in self.filtered('active'):
             group = self.env.ref(ROLE_GROUPS[member.role])
-            if group not in member.user_id.all_group_ids:
-                member.user_id.sudo().write({'group_ids': [(4, group.id)]})
+            # Odoo 17: groups_id holds the implied groups too.
+            if group not in member.user_id.groups_id:
+                member.user_id.sudo().write({'groups_id': [(4, group.id)]})

@@ -55,9 +55,9 @@ class ResUsers(models.Model):
             ]).mapped('chatbot_id')
 
             # Path 2: qua group membership
-            # Odoo 19: dùng user.all_group_ids (replaces deprecated res.groups.users)
+            # Odoo 17: user.groups_id includes the implied groups
             group_of = GroupAccess.sudo().search([
-                ('group_id', 'in', user.all_group_ids.ids),
+                ('group_id', 'in', user.groups_id.ids),
                 ('active', '=', True),
             ]).mapped('chatbot_id')
 
