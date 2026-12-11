@@ -67,10 +67,15 @@
         color: $o-main-text-color;
     }
 
-    .o_zalo_state_assigned,
-    .o_zalo_state_waiting {
+    /* Agent's turn (assigned) stands out; customer's turn (waiting) recedes. */
+    .o_zalo_state_assigned {
         background-color: mix($o-view-background-color, $info, 84%);
         color: $o-main-text-color;
+    }
+
+    .o_zalo_state_waiting {
+        background-color: $o-gray-200;
+        color: $text-muted;
     }
 
     .o_thread_messages {
