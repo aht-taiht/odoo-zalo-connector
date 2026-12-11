@@ -39,6 +39,16 @@ registry.category("web_tour.tours").add("zalo_chat_screen_tour", {
             trigger: ".o_zalo_file_card:contains('bao-gia.pdf'):contains('KB')",
         },
         {
+            content: "Bubbles are painted (Odoo 19 declares no --bs-* CSS variables)",
+            trigger: ".o_zalo_msg_outgoing .o_message_bubble",
+            run() {
+                const style = getComputedStyle(this.anchor);
+                if (style.backgroundColor === "rgba(0, 0, 0, 0)" || style.borderTopStyle === "none") {
+                    throw new Error(`unpainted bubble: ${style.backgroundColor} / ${style.borderTopStyle}`);
+                }
+            },
+        },
+        {
             content: "The composer sits at the bottom of the screen",
             trigger: ".o_zalo_chatbot_composer",
             run() {

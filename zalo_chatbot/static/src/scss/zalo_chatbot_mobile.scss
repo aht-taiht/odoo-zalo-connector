@@ -3,8 +3,9 @@
  * Design intent:
  * - Font neo: Odoo's own backend font. This app installs on other people's Odoo,
  *   it must read as part of their theme, not bring its own.
- * - Màu suy từ: Bootstrap/Odoo variables (--bs-primary-bg-subtle, --bs-secondary-bg,
- *   --bs-border-color, --bs-danger-text-emphasis), so dark mode follows on its own.
+ * - Màu suy từ: Odoo's SCSS variables ($o-view-background-color, $o-action, $border-color,
+ *   $text-muted), mixed as Odoo's own Discuss bubbles are. Odoo 19's backend declares no
+ *   --bs-* CSS variables; its dark bundle recompiles these, so dark mode follows.
  * - Lệch có chủ đích: the day separator is the one editorial detail (a 1px rule
  *   with a small spaced capital label); agent messages carry the agent's name,
  *   customer messages do not (the header already names the customer).
@@ -23,15 +24,15 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    background-color: var(--bs-body-bg);
+    background-color: $o-view-background-color;
 
     .o_zalo_chat_header {
         display: flex;
         align-items: center;
         gap: 14px;
         padding: 10px 18px;
-        border-bottom: 1px solid var(--bs-border-color);
-        background-color: var(--bs-body-bg);
+        border-bottom: 1px solid $border-color;
+        background-color: $o-view-background-color;
     }
 
     .o_zalo_back {
@@ -43,7 +44,7 @@
         margin: 0;
         font-size: 1.15rem;
         font-weight: 600;
-        color: var(--bs-emphasis-color);
+        color: $o-main-text-color;
     }
 
     .o_zalo_chat_context {
@@ -52,24 +53,24 @@
         align-items: center;
         gap: 6px 13px;
         font-size: 0.8125rem;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
     }
 
     .o_zalo_state {
         font-weight: 500;
-        background-color: var(--bs-secondary-bg);
-        color: var(--bs-emphasis-color);
+        background-color: $o-gray-200;
+        color: $o-main-text-color;
     }
 
     .o_zalo_state_open {
-        background-color: var(--bs-warning-bg-subtle);
-        color: var(--bs-warning-text-emphasis);
+        background-color: mix($o-view-background-color, $warning, 78%);
+        color: $o-main-text-color;
     }
 
     .o_zalo_state_assigned,
     .o_zalo_state_waiting {
-        background-color: var(--bs-info-bg-subtle);
-        color: var(--bs-info-text-emphasis);
+        background-color: mix($o-view-background-color, $info, 84%);
+        color: $o-main-text-color;
     }
 
     .o_thread_messages {
@@ -77,7 +78,7 @@
         min-height: 0;
         overflow-y: auto;
         padding: 10px 18px 18px;
-        background-color: var(--bs-tertiary-bg);
+        background-color: $o-gray-100;
     }
 
     .o_zalo_empty {
@@ -94,13 +95,13 @@
         font-weight: 600;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
 
         &::before,
         &::after {
             content: "";
             flex: 1;
-            border-top: 1px solid var(--bs-border-color);
+            border-top: 1px solid $border-color;
         }
     }
 
@@ -126,7 +127,7 @@
         margin: 0 6px 3px;
         font-size: 0.75rem;
         font-weight: 600;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
     }
 
     .o_message_bubble {
@@ -135,22 +136,22 @@
         padding: 7px 11px 5px;
         border-radius: 15px;
         overflow-wrap: anywhere;
-        color: var(--bs-body-color);
+        color: $o-main-text-color;
     }
 
     .o_zalo_msg_incoming .o_message_bubble {
-        background-color: var(--bs-body-bg);
-        border: 1px solid var(--bs-border-color);
+        background-color: $o-view-background-color;
+        border: 1px solid $border-color;
         border-bottom-left-radius: 4px;
     }
 
     .o_zalo_msg_outgoing .o_message_bubble {
-        background-color: var(--bs-primary-bg-subtle);
-        border: 1px solid var(--bs-primary-border-subtle);
+        background-color: mix($o-view-background-color, $o-action, 90%);
+        border: 1px solid mix($o-view-background-color, $o-action, 72%);
         border-bottom-right-radius: 4px;
 
         &.o_zalo_failed {
-            border-color: var(--bs-danger-border-subtle);
+            border-color: mix($o-view-background-color, $danger, 55%);
         }
     }
 
@@ -161,7 +162,7 @@
     .o_zalo_link {
         padding-left: 10px;
         margin-bottom: 4px;
-        border-left: 3px solid var(--bs-border-color);
+        border-left: 3px solid $border-color;
     }
 
     .o_zalo_sticker {
@@ -184,7 +185,7 @@
         gap: 6px;
         margin-top: 2px;
         font-size: 0.6875rem;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
         font-variant-numeric: tabular-nums;
     }
 
@@ -208,7 +209,7 @@
         max-width: #{"min(70%, 560px)"};
         margin: 3px 6px 0;
         font-size: 0.75rem;
-        color: var(--bs-danger-text-emphasis);
+        color: $danger;
     }
 
     .o_attachment_list {
@@ -236,18 +237,18 @@
         gap: 10px;
         max-width: 280px;
         padding: 8px 11px;
-        border: 1px solid var(--bs-border-color);
+        border: 1px solid $border-color;
         border-radius: 10px;
-        background-color: var(--bs-body-bg);
-        color: var(--bs-body-color);
+        background-color: $o-view-background-color;
+        color: $o-main-text-color;
         text-decoration: none;
 
         &:hover {
-            border-color: var(--bs-primary-border-subtle);
+            border-color: mix($o-view-background-color, $o-action, 72%);
         }
 
         .fa {
-            color: var(--bs-secondary-color);
+            color: $text-muted;
         }
     }
 
@@ -260,13 +261,13 @@
     .o_zalo_file_size {
         flex: none;
         font-size: 0.75rem;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
     }
 
     .o_zalo_chatbot_composer {
         padding: 10px 18px 6px;
-        border-top: 1px solid var(--bs-border-color);
-        background-color: var(--bs-body-bg);
+        border-top: 1px solid $border-color;
+        background-color: $o-view-background-color;
     }
 
     .o_attachment_preview {
@@ -282,9 +283,9 @@
         gap: 6px;
         max-width: 260px;
         padding: 3px 6px 3px 10px;
-        border: 1px solid var(--bs-border-color);
+        border: 1px solid $border-color;
         border-radius: 999px;
-        background-color: var(--bs-secondary-bg);
+        background-color: $o-gray-200;
         font-size: 0.8125rem;
 
         .btn-close {
@@ -313,7 +314,7 @@
         justify-content: space-between;
         margin-top: 3px;
         font-size: 0.6875rem;
-        color: var(--bs-secondary-color);
+        color: $text-muted;
     }
 }
 
@@ -359,6 +360,6 @@
 
 /* ===== Protected user styling ===== */
 .o_zalo_protected {
-    border-left: 3px solid var(--bs-warning-border-subtle) !important;
-    background: var(--bs-warning-bg-subtle) !important;
+    border-left: 3px solid $warning !important;
+    background: mix($o-view-background-color, $warning, 78%) !important;
 }
