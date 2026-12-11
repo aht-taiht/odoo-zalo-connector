@@ -1,13 +1,13 @@
 # Zalo for Odoo
 
-Odoo modules for working with Zalo customers. Each Odoo series is a branch (`19.0`); modules sit at
+Odoo modules for working with Zalo customers. Each Odoo series is a branch (`18.0` here); modules sit at
 the root of the branch.
 
 | Module | What it does | Depends on |
 |---|---|---|
 | `zalo_chatbot` | Shared inbox for a Zalo Bot Platform bot: webhook intake, per-bot roles, auto-assignment, Discuss integration, audit log | `mail`, `bus`, `queue_job` (OCA) |
 
-Store page: <https://apps.odoo.com/apps/modules/19.0/zalo_chatbot> · Related: [Zalo SSO Login](https://apps.odoo.com/apps/modules/19.0/zalo_sso)
+Store page: <https://apps.odoo.com/apps/modules/18.0/zalo_chatbot> · Related: [Zalo SSO Login](https://apps.odoo.com/apps/modules/19.0/zalo_sso)
 
 ## Setup
 

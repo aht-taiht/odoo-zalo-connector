@@ -551,7 +551,8 @@ class ZaloChatbot(models.Model):
             ('active', '=', True),
         ])
         for ga in group_accesses:
-            # Odoo 19: res.groups.users is gone; all_user_ids includes implied members.
-            group_users |= ga.group_id.all_user_ids
+            # Odoo 18: res.groups.users already holds the members who get the
+            # group through an implied group (all_user_ids on 19).
+            group_users |= ga.group_id.users
 
         return (members | group_users).filtered('active')

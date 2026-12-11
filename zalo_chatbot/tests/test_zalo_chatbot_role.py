@@ -77,7 +77,7 @@ class TestZaloChatbotGetUserRole(TransactionCase):
             'name': 'CSKH Supervisors',
         })
         # Thêm user vào group
-        self.user_group_only.write({'group_ids': [(4, group.id)]})
+        self.user_group_only.write({'groups_id': [(4, group.id)]})
         # Tạo group access
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.chatbot.id,
@@ -93,7 +93,7 @@ class TestZaloChatbotGetUserRole(TransactionCase):
         group = self.env['res.groups'].create({
             'name': 'CSKH Readonly',
         })
-        self.user_group_only.write({'group_ids': [(4, group.id)]})
+        self.user_group_only.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.chatbot.id,
             'group_id': group.id,
@@ -140,7 +140,7 @@ class TestZaloChatbotGetUserRole(TransactionCase):
         group = self.env['res.groups'].create({
             'name': 'CSKH Agents',
         })
-        self.user_both.write({'group_ids': [(4, group.id)]})
+        self.user_both.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.chatbot.id,
             'group_id': group.id,
@@ -166,7 +166,7 @@ class TestZaloChatbotGetUserRole(TransactionCase):
         group = self.env['res.groups'].create({
             'name': 'CSKH Active Group',
         })
-        self.user_agent.write({'group_ids': [(4, group.id)]})
+        self.user_agent.write({'groups_id': [(4, group.id)]})
         self.env['zalo.chatbot.group.access'].create({
             'chatbot_id': self.chatbot.id,
             'group_id': group.id,

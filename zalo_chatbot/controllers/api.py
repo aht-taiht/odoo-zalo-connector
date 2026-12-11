@@ -11,7 +11,7 @@ Spec: FRS §4.2
 - POST /zalo/chatbot/api/conversation/<id>/close
 
 Pattern:
-- type='jsonrpc' → tự wrap/unwrap JSON-RPC
+- type='json' → tự wrap/unwrap JSON-RPC
 - auth='user' → bắt buộc login (raises AccessDenied nếu không)
 - Method raise exception → Odoo wrap thành JSON-RPC error
 """
@@ -32,7 +32,7 @@ class ZaloChatbotAPIController(http.Controller):
 
     @http.route(
         '/zalo/chatbot/api/inbox',
-        type='jsonrpc',
+        type='json',
         auth='user',
     )
     def get_inbox(self, chatbot_id=None, domain=None, limit=50, offset=0):
@@ -91,7 +91,7 @@ class ZaloChatbotAPIController(http.Controller):
 
     @http.route(
         '/zalo/chatbot/api/conversation/<int:conv_id>/messages',
-        type='jsonrpc',
+        type='json',
         auth='user',
     )
     def get_messages(self, conv_id, before_id=None, limit=50):
@@ -130,7 +130,7 @@ class ZaloChatbotAPIController(http.Controller):
 
     @http.route(
         '/zalo/chatbot/api/conversation/<int:conv_id>/reply',
-        type='jsonrpc',
+        type='json',
         auth='user',
     )
     def reply(self, conv_id, text=None, photo_url=None, caption=None,
@@ -177,7 +177,7 @@ class ZaloChatbotAPIController(http.Controller):
 
     @http.route(
         '/zalo/chatbot/api/conversation/<int:conv_id>/assign',
-        type='jsonrpc',
+        type='json',
         auth='user',
     )
     def assign(self, conv_id, agent_id):
@@ -207,7 +207,7 @@ class ZaloChatbotAPIController(http.Controller):
 
     @http.route(
         '/zalo/chatbot/api/conversation/<int:conv_id>/close',
-        type='jsonrpc',
+        type='json',
         auth='user',
     )
     def close(self, conv_id, reason='resolved'):

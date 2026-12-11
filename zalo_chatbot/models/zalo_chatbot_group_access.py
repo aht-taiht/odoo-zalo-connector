@@ -56,12 +56,14 @@ class ZaloChatbotGroupAccess(models.Model):
         store=True,
     )
 
-    # ===== SQL Constraints (Odoo 19: dùng models.Constraint) =====
-    _zalo_chatbot_group_access_unique = models.Constraint(
+    # ===== SQL Constraints =====
+    # Odoo 18 has no models.Constraint; same database name as on 19.0.
+    _sql_constraints = [(
+        'zalo_chatbot_group_access_unique',
         'UNIQUE(chatbot_id, group_id)',
         'Mỗi group chỉ có 1 access record trong 1 chatbot. '
         'Dùng record cũ hoặc xóa trước khi tạo mới.',
-    )
+    )]
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -83,5 +85,6 @@ class ZaloChatbotGroupAccess(models.Model):
                 # Portal/public groups cannot hold internal groups.
                 continue
             group = self.env.ref(ROLE_GROUPS[access.role])
-            if access.group_id != group and group not in access.group_id.all_implied_ids:
+            # Odoo 18 calls the transitive closure trans_implied_ids (all_implied_ids on 19).
+            if access.group_id != group and group not in access.group_id.trans_implied_ids:
                 access.group_id.sudo().write({'implied_ids': [(4, group.id)]})

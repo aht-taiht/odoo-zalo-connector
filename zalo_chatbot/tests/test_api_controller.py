@@ -361,7 +361,7 @@ class TestZaloChatbotAPIAssign(HttpCase):
         self.target_agent = self.env['res.users'].create({
             'name': 'Target Agent',
             'login': 'target_agent_api',
-            'group_ids': [(4, self.env.ref('base.group_user').id)],
+            'groups_id': [(4, self.env.ref('base.group_user').id)],
         })
         self.env['zalo.chatbot.member'].create({
             'chatbot_id': self.bot.id,

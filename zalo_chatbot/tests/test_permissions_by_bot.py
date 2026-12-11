@@ -61,7 +61,7 @@ class TestPermissionsByBot(_ZaloCase):
         Access.create({'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'supervisor', 'active': False})
         Access.create({'chatbot_id': self.bot_b.id, 'group_id': other.id, 'role': 'supervisor'})
         user = _user(self.env, 'perm_team', ['zalo_chatbot.group_supervisor'])
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.assertFalse(self._sees(user, self.conv_b))
 
     def test_active_access_group_opens_its_bot(self):
@@ -69,7 +69,7 @@ class TestPermissionsByBot(_ZaloCase):
         self.env['zalo.chatbot.group.access'].create(
             {'chatbot_id': self.bot_b.id, 'group_id': team.id, 'role': 'supervisor'})
         user = _user(self.env, 'perm_team_b', ['zalo_chatbot.group_supervisor'])
-        user.group_ids = [(4, team.id)]
+        user.groups_id = [(4, team.id)]
         self.assertTrue(self._sees(user, self.conv_b))
         self.assertFalse(self._sees(user, self.conv_a))
 

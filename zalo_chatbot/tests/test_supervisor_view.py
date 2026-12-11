@@ -15,11 +15,11 @@ def _create_test_user(env, login, name, groups=None):
     vals = {
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     }
     if groups:
         for g in groups:
-            vals['group_ids'].append((4, env.ref(g).id))
+            vals['groups_id'].append((4, env.ref(g).id))
     return env['res.users'].create(vals)
 
 

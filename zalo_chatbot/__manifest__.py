@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     "name": "Zalo Chatbot Inbox",
-    "version": "19.0.2.6.2",
+    "version": "18.0.2.6.2",
     "category": "Productivity/Discuss",
     "summary": "Answer Zalo customers from Odoo: shared inbox with per-bot roles, auto-assignment, Discuss integration, audit log (Zalo Bot Platform)",
     "description": """
@@ -13,7 +13,7 @@ integration and an audit log. See static/description/index.html.
     "maintainer": "RobertHoang",
     "website": "https://innovasol.tech",
     "support": "support@innovasol.tech",
-    "live_test_url": "https://odoo19.innovasol.tech",
+    "live_test_url": "https://odoo18.innovasol.tech",
     "license": "LGPL-3",
     "images": ["static/description/banner.png"],
     "depends": [

@@ -12,7 +12,7 @@ def _create_test_user(env, login, name):
     return env['res.users'].create({
         'name': name,
         'login': login,
-        'group_ids': [(4, group_user.id)],
+        'groups_id': [(4, group_user.id)],
     })
 
 

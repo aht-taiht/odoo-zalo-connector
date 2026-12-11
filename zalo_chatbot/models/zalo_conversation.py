@@ -440,11 +440,13 @@ class ZaloConversation(models.Model):
 
         return True
 
-    _zalo_conv_unique_external = models.Constraint(
+    # Odoo 18 has no models.Constraint; same database name as on 19.0.
+    _sql_constraints = [(
+        'zalo_conv_unique_external',
         'UNIQUE(chatbot_id, external_user_id)',
         'Mỗi external_user_id chỉ có 1 conversation trong 1 chatbot. '
         'Dùng conversation cũ hoặc chọn chatbot khác.'
-    )
+    )]
 
     # ===== Outbound service (Cycle 15) =====
 
@@ -477,7 +479,12 @@ class ZaloConversation(models.Model):
             attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
             # Only files the sender may read are sent; checked as the sender
             # even when called as superuser (the Discuss forward does).
-            attachments.with_env(self.env(su=False)).check_access('read')
+            # Odoo 18: check_access() on ir.attachment only applies the model's
+            # access rights; the access of the record a file is attached to is
+            # checked by check() (Odoo 19 folds both into check_access).
+            as_sender = attachments.with_env(self.env(su=False))
+            as_sender.check_access('read')
+            as_sender.check('read')
         if len(text) > 2000 or (not text and not attachments):
             raise ValidationError(
                 _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
