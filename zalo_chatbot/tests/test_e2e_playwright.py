@@ -111,7 +111,7 @@ class TestZaloChatbotE2E:
             open_chat.click()
             # Wait for OWL page to load
             page.wait_for_url(
-                f"{BASE_URL}/odoo/zalo_chatbot_chat_thread*", timeout=10000
+                f"{BASE_URL}/web#action=zalo_chatbot_chat_thread*", timeout=10000
             )
             assert "zalo_chatbot_chat_thread" in page.url
 
@@ -125,7 +125,7 @@ class TestZaloChatbotE2E:
     def test_owl_chat_page_shows_messages(self, page):
         """OWL page render messages từ DB."""
         page.goto(
-            f"{BASE_URL}/odoo/zalo_chatbot_chat_thread?conversation_id=1"
+            f"{BASE_URL}/web#action=zalo_chatbot_chat_thread&conversation_id=1"
         )
         # Wait for OWL component to load
         page.wait_for_timeout(3000)
@@ -144,7 +144,7 @@ class TestZaloChatbotE2E:
     def test_message_send_updates_db(self, page):
         """Type + send message → message trong DB."""
         page.goto(
-            f"{BASE_URL}/odoo/zalo_chatbot_chat_thread?conversation_id=1"
+            f"{BASE_URL}/web#action=zalo_chatbot_chat_thread&conversation_id=1"
         )
         page.wait_for_timeout(3000)
 
