@@ -322,10 +322,21 @@ class ZaloChatbotService:
 
         # 1. Find or create conversation
         Conversation = self.env['zalo.conversation']
-        conv = Conversation.sudo().search([
+        # Archived conversations count: the cron archives closed ones after a
+        # week, and a returning customer must land back in theirs (a second
+        # one would break the unique constraint and lose every message).
+        conv = Conversation.sudo().with_context(active_test=False).search([
             ('chatbot_id', '=', self.chatbot.id),
             ('external_user_id', '=', external_user_id),
         ], limit=1)
+        if conv and (not conv.active or conv.state in ('closed', 'archived')):
+            conv.write({
+                'active': True,
+                'state': 'assigned' if conv.assigned_agent_id else 'open',
+                'closed_at': False,
+                'closed_by': False,
+                'close_reason': False,
+            })
 
         if not conv:
             conv = Conversation.sudo().create({

@@ -1,71 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="zalo_chatbot.MessageList" owl="1">
-        <div class="o_message_list h-100">
+        <div class="o_message_list">
             <t t-if="isEmpty">
-                <div class="text-center text-muted p-3">
-                    <i>Chưa có tin nhắn nào</i>
+                <div class="o_zalo_empty text-center text-muted">
+                    <i class="fa fa-comments-o fa-2x d-block mb-2" aria-hidden="true"/>
+                    Chưa có tin nhắn nào
                 </div>
             </t>
             <t t-else="">
-                <t t-foreach="props.messages" t-as="msg" t-key="msg.id">
-                    <div t-attf-class="o_message d-flex mb-2 {{ msg.direction === 'incoming' ? 'justify-content-start' : 'justify-content-end' }}">
-                        <div t-attf-class="o_message_bubble p-2 rounded {{ msg.direction === 'incoming' ? 'bg-white border' : 'bg-primary text-white' }}"
-                             style="max-width: 70%;">
-                            <t t-if="msg.is_protected_content">
-                                <i class="fa fa-shield"/> Khách hàng được bảo vệ (Nghị định 13/2023): Zalo ẩn nội dung
-                            </t>
-                            <t t-elif="msg.message_type === 'sticker'">
-                                <!-- Stored: the attachment list shows it. Otherwise Zalo's copy. -->
-                                <t t-if="!hasAttachments(msg)">
-                                    <img t-if="msg.sticker_url" t-att-src="msg.sticker_url" alt="sticker"
-                                         style="max-width: 120px; max-height: 120px;"/>
-                                    <span t-else="">Sticker</span>
+                <t t-foreach="rows" t-as="row" t-key="row.key">
+                    <div t-if="row.isDay" class="o_zalo_day_separator" role="separator">
+                        <span t-esc="row.label"/>
+                    </div>
+                    <t t-else="">
+                        <t t-set="msg" t-value="row.msg"/>
+                        <div t-attf-class="o_message o_zalo_msg_{{ msg.direction }} {{ row.author ? 'o_zalo_run_start' : '' }}">
+                            <div t-if="row.author" class="o_zalo_msg_author" t-esc="row.author"/>
+                            <div t-attf-class="o_message_bubble {{ msg.state === 'failed' ? 'o_zalo_failed' : '' }}">
+                                <t t-if="msg.is_protected_content">
+                                    <i class="fa fa-shield me-1"/>Khách hàng được bảo vệ (Nghị định 13/2023): Zalo ẩn nội dung
                                 </t>
-                            </t>
-                            <t t-else="">
-                                <div t-if="['voice', 'file'].includes(msg.message_type) and !hasAttachments(msg)" class="mb-1">
-                                    <i t-attf-class="fa {{ msg.message_type === 'voice' ? 'fa-microphone' : 'fa-file' }} me-1"/>
-                                    <t t-esc="msg.message_type === 'voice' ? 'Tin nhắn thoại' : (msg.file_name or 'Tệp')"/>
-                                    <a t-if="isWebUrl(msg.media_url)" t-att-href="msg.media_url"
-                                       target="_blank" rel="noopener noreferrer" class="ms-1">(tải từ Zalo)</a>
-                                </div>
-                                <div t-if="msg.message_type === 'link'" class="o_zalo_link border-start border-3 ps-2 mb-1">
-                                    <a t-if="isWebUrl(msg.link_url)" t-att-href="msg.link_url"
-                                       target="_blank" rel="noopener noreferrer" class="fw-bold text-break"
-                                       t-esc="msg.link_title or msg.link_url"/>
-                                    <span t-else="" class="fw-bold text-break" t-esc="msg.link_title or msg.link_url"/>
-                                    <div t-if="msg.link_description" class="small text-muted" t-esc="msg.link_description"/>
-                                </div>
-                                <img t-if="msg.message_type === 'photo' and msg.photo_url and !hasAttachments(msg)"
-                                     t-att-src="msg.photo_url" alt="photo" class="img-fluid rounded mb-1"
-                                     style="max-height: 220px;"/>
-                                <div t-if="msg.text_content or msg.photo_caption" class="o_zalo_text"
-                                     t-esc="msg.text_content or msg.photo_caption"/>
-                            </t>
-                            <div t-if="msg.state === 'failed'" class="small mt-1" t-att-title="msg.error_message or ''">
-                                <i class="fa fa-exclamation-triangle"/> Gửi thất bại
-                            </div>
-                            <t t-if="hasAttachments(msg)">
-                                <ZaloChatbotAttachmentList
+                                <t t-elif="msg.message_type === 'sticker'">
+                                    <!-- Stored: the attachment list shows it. Otherwise Zalo's copy. -->
+                                    <t t-if="!hasAttachments(msg)">
+                                        <img t-if="msg.sticker_url" t-att-src="msg.sticker_url" alt="sticker"
+                                             class="o_zalo_sticker"/>
+                                        <span t-else="">Sticker</span>
+                                    </t>
+                                </t>
+                                <t t-else="">
+                                    <div t-if="['voice', 'file'].includes(msg.message_type) and !hasAttachments(msg)" class="mb-1">
+                                        <i t-attf-class="fa {{ msg.message_type === 'voice' ? 'fa-microphone' : 'fa-file-o' }} me-1"/>
+                                        <t t-esc="msg.message_type === 'voice' ? 'Tin nhắn thoại' : (msg.file_name or 'Tệp')"/>
+                                        <a t-if="isWebUrl(msg.media_url)" t-att-href="msg.media_url"
+                                           target="_blank" rel="noopener noreferrer" class="ms-1">(tải từ Zalo)</a>
+                                    </div>
+                                    <div t-if="msg.message_type === 'link'" class="o_zalo_link">
+                                        <a t-if="isWebUrl(msg.link_url)" t-att-href="msg.link_url"
+                                           target="_blank" rel="noopener noreferrer" class="fw-bold text-break"
+                                           t-esc="msg.link_title or msg.link_url"/>
+                                        <span t-else="" class="fw-bold text-break" t-esc="msg.link_title or msg.link_url"/>
+                                        <div t-if="msg.link_description" class="small text-muted" t-esc="msg.link_description"/>
+                                    </div>
+                                    <img t-if="msg.message_type === 'photo' and msg.photo_url and !hasAttachments(msg)"
+                                         t-att-src="msg.photo_url" alt="photo" class="o_zalo_photo"/>
+                                    <div t-if="msg.text_display or msg.photo_caption" class="o_zalo_text"
+                                         t-esc="msg.text_display or msg.photo_caption"/>
+                                </t>
+                                <ZaloChatbotAttachmentList t-if="hasAttachments(msg)"
                                     attachments="msg.attachment_ids"
                                     readonly="true"
                                 />
-                            </t>
-                            <div class="small mt-1 opacity-75 d-flex align-items-center gap-2">
-                                <t t-if="msg.direction === 'outgoing'">
-                                    <t t-if="msg.state === 'sent'">✓</t>
-                                    <t t-elif="msg.state === 'failed'">✗</t>
-                                </t>
-                                <button t-if="msg.can_delete and props.onDeleteMessage" type="button"
-                                        class="btn btn-link btn-sm p-0 ms-auto text-reset o_zalo_delete_message"
-                                        title="Xoá khỏi Odoo" aria-label="Xoá khỏi Odoo"
-                                        t-on-click="() => props.onDeleteMessage(msg)">
-                                    <i class="fa fa-trash"/>
-                                </button>
+                                <div class="o_zalo_msg_meta">
+                                    <button t-if="msg.can_delete and props.onDeleteMessage" type="button"
+                                            class="btn btn-link p-0 text-reset o_zalo_delete_message"
+                                            title="Xoá khỏi Odoo" aria-label="Xoá khỏi Odoo"
+                                            t-on-click="() => props.onDeleteMessage(msg)">
+                                        <i class="fa fa-trash"/>
+                                    </button>
+                                    <span class="o_zalo_msg_time" t-esc="row.time"/>
+                                    <t t-if="msg.direction === 'outgoing'">
+                                        <i t-if="msg.state === 'sent'" class="fa fa-check" title="Zalo đã nhận" aria-label="Zalo đã nhận"/>
+                                        <i t-elif="msg.state === 'pending'" class="fa fa-clock-o" title="Đang gửi" aria-label="Đang gửi"/>
+                                    </t>
+                                </div>
+                            </div>
+                            <div t-if="msg.state === 'failed'" class="o_zalo_msg_error">
+                                <i class="fa fa-exclamation-circle me-1" aria-hidden="true"/>Chưa gửi được: <t t-esc="msg.error_message or 'lỗi không rõ'"/>
                             </div>
                         </div>
-                    </div>
+                    </t>
                 </t>
             </t>
         </div>

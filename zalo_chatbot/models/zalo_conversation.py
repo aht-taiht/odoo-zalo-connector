@@ -8,6 +8,7 @@ Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.4
 
 import json
 import logging
+import mimetypes
 
 from markupsafe import Markup, escape
 
@@ -438,189 +439,207 @@ class ZaloConversation(models.Model):
     # ===== Outbound service (Cycle 15) =====
 
     def action_send_text(self, text, attachment_ids=None):
-        """Send text message tới user qua Zalo API.
+        """Send a reply to the customer: text, pictures and documents.
 
-        Cycle 15: TDD - implement minimum để pass tests.
-        Cycle 17 (C17): Thêm attachment_ids parameter (Design §3.3).
-
-        Flow:
-        1. Validate text (1-2000 ký tự)
-        2. Check user permission (write)
-        3. Phân loại attachment theo mimetype (image/* vs file)
-        4. Tạo zalo.message (state=pending, direction=outgoing)
-        5. Nếu có image attachment:
-           a. Gọi Zalo sendPhoto với URL Odoo /web/image/<id> + caption=text
-           b. Cập nhật zalo.message (message_type='photo', photo_url, caption)
-        6. Ngược lại: gọi Zalo sendMessage với text
-        7. On success: state=sent, set message_id từ response
-        8. On failure: state=failed, set error_code, error_message
-        9. Write audit log
-        10. Mirror sang mail.message qua channel.message_post()
-            (kèm attachment_ids nếu có)
+        - Text only: sendMessage (1-2000 characters).
+        - Each picture (JPEG, PNG, WebP up to 10 MB) is uploaded with
+          sendPhoto; any other file on Zalo's list (documents, archives,
+          GIFs, pictures over 10 MB; up to 50 MB) with sendFile. Each file is
+          a message of its own; the text is the caption of the first one.
+        - A file Zalo cannot take is refused before anything leaves.
+        - Each message records Zalo's answer: sent with its message id, or
+          failed with the reason, and an audit line. Sent ones are shown in
+          the conversation's Discuss channel (or linked to the agent's post
+          when they come from Discuss).
 
         Args:
-            text: 1-2000 ký tự
-            attachment_ids: list[int] | None — ir.attachment IDs (image/file)
+            text: 0-2000 characters (0 only with attachments)
+            attachment_ids: list[int] | None — ir.attachment IDs
 
         Returns:
-            zalo.message record
+            zalo.message records, one per Zalo message
         """
         text = text or ''
-        # 1. Permission check
         self._check_user_access('write')
 
-        # 3. Phân loại attachment theo mimetype
-        # C17: image/* → gọi sendPhoto (chọn image đầu tiên làm primary
-        # cho message Zalo chính). File (non-image) → chỉ mirror trong
-        # mail.message; KHÔNG gọi sendMessage riêng (Zalo sendMessage
-        # không hỗ trợ file attachment).
-        image_attachments = self.env['ir.attachment']
+        attachments = self.env['ir.attachment']
         if attachment_ids:
             attachments = self.env['ir.attachment'].browse(attachment_ids).exists()
-            # Only files the sender may read: each image gets a public token URL.
+            # Only files the sender may read are sent.
             attachments.check_access('read')
-            for att in attachments:
-                if (att.mimetype or '').startswith('image/'):
-                    image_attachments |= att
-
-        # 2. Validate: an image may go without caption, plain text needs 1-2000 chars
-        if len(text) > 2000 or (not text and not image_attachments):
+        if len(text) > 2000 or (not text and not attachments):
             raise ValidationError(
                 _("Text phải có 1-2000 ký tự (Zalo spec). Hiện tại: %d") % len(text)
             )
+        # Refuse what Zalo cannot take before anything leaves.
+        plan = self._zalo_outbound_plan(attachments.sudo())
 
-        # 4. Get API service
         api_service = self.chatbot_id._get_zalo_api_service()
-
-        # 5. Create message record (state=pending)
-        Message = self.env['zalo.message']
-        msg = Message.sudo().create({
+        self._zalo_lock_for_send()
+        Message = self.env['zalo.message'].sudo()
+        base_vals = {
             'conversation_id': self.id,
             'direction': 'outgoing',
-            'message_type': 'text',
-            'text_content': text,
             'author_type': 'agent',
             'agent_id': self.env.user.id,
             'state': 'pending',
-        })
-
-        if attachment_ids:
-            msg.attachment_ids = [(6, 0, attachments.ids)]
-
-        # 6. Gọi Zalo API — chọn sendPhoto (nếu có image) hoặc sendMessage
-        primary_image = image_attachments[:1]
-        if primary_image:
-            photo_url = self._get_photo_url_from_attachment(primary_image.id)
-            result = api_service.send_photo(
+        }
+        messages = Message
+        if not plan:
+            msg = Message.create(dict(base_vals, message_type='text', text_content=text))
+            self._zalo_record_result(msg, api_service.send_message(chat_id=self.external_user_id, text=text))
+            messages |= msg
+        # One Zalo message per file; the text is the caption of the first one.
+        for index, (attachment, kind, name) in enumerate(plan):
+            caption = text if index == 0 else ''
+            msg = Message.create(dict(
+                base_vals,
+                message_type=kind,
+                text_content=caption,
+                photo_caption=caption if kind == 'photo' else False,
+                file_name=name if kind == 'file' else False,
+                file_size=attachment.file_size,
+                attachment_ids=[(6, 0, attachment.ids)],
+            ))
+            send = api_service.send_photo_file if kind == 'photo' else api_service.send_file
+            result = send(
                 chat_id=self.external_user_id,
-                photo=photo_url,
-                caption=text,
+                content=attachment.raw,
+                filename=name,
+                mimetype=attachment.mimetype or 'application/octet-stream',
+                caption=caption or None,
             )
-            # Update msg với photo info
-            msg.write({
-                'message_type': 'photo',
-                'photo_url': photo_url,
-                'photo_caption': text,
-            })
-        else:
-            result = api_service.send_message(
-                chat_id=self.external_user_id,
-                text=text,
-            )
+            self._zalo_record_result(msg, result)
+            messages |= msg
 
-        # 7. Update state based on result
-        if result.get('ok'):
-            res = result.get('result', {})
-            msg.write({
-                'state': 'sent',
-                'message_id': res.get('message_id'),
-                'sent_at': fields.Datetime.now(),
-            })
-            # Audit: message_sent
-            self.env['zalo.chatbot.audit'].sudo().create({
-                'chatbot_id': self.chatbot_id.id,
-                'conversation_id': self.id,
-                'action': 'message_sent',
-                'actor_id': self.env.user.id,
-                'actor_type': 'user',
-                'details': f'{{"message_id": "{res.get("message_id")}"}}',
-            })
-            # C6 (Cycle 45d - Task 4): Mirror outgoing text sang mail.message
-            # thông qua discuss.channel.message_post() để hiện trong Discuss UI.
-            # C17: truyền attachment_ids nếu có (kể cả image + file).
-            # Skip nếu conv không có _mail_channel_id (vd: conv placeholder
-            # tạo với external_user_id rỗng — Task 1 branch).
-            #
-            # Bug F fix (2026-06-09): KHÔNG mirror back nếu được gọi từ
-            # discuss.channel handler (Bug E forward). Trong flow đó, tin GỐC
-            # đã ở channel rồi (chính là tin admin vừa gõ); nếu mirror lại sẽ
-            # tạo DUPLICATE message thứ 2 với subtype mt_note — UI hiển thị
-            # như "tin nhắn trống/note" bên dưới tin gốc.
-            # Cờ ``_zalo_skip_forward`` được set bởi handler discuss_channel
-            # khi nó call action_send_text() — vừa chống loop forward, vừa
-            # chống duplicate mirror.
-            from_discuss = self.env.context.get('_zalo_skip_forward')
-            if self._mail_channel_id and not from_discuss:
-                # Bug D fix (2026-06-08): Odoo 19 message_post() KHÔNG còn nhận
-                # kwarg ``body_is_html``. ``body`` phải là ``markupsafe.Markup``
-                # mới được coi là HTML đã safe; str raw sẽ bị sanitize và escape
-                # mọi tag (Discuss hiện "<p>text</p>" literal). ``escape(text)``
-                # đảm bảo XSS-safe trước khi wrap Markup.
-                body_html = Markup(f"<p>{escape(text)}</p>") if text else Markup('')
-                post_kwargs = {
-                    'body': body_html,
-                    'message_type': 'comment',
-                    'author_id': self.env.user.partner_id.id,
-                    'subtype_xmlid': 'mail.mt_note',
-                }
-                if attachment_ids:
-                    # Odoo 19 message_post yêu cầu list of IDs (không phải
-                    # commands tuple format). Xem mail_thread.message_post.
-                    post_kwargs['attachment_ids'] = list(attachment_ids)
-                mail_msg = self._mail_channel_id.sudo().with_context(
-                    mail_create_nosubscribe=True,
-                    _zalo_skip_forward=True,
-                ).message_post(**post_kwargs)
-                # NOTE: Do NOT re-target res_id/model to zalo.conversation.
-                # Discuss UI chỉ hiển thị messages với model='discuss.channel'.
-                # Re-targeting would HIDE messages from Discuss (bug fix).
-                # Link zalo.message → mail.message for cross-referencing
-                msg.sudo().mail_message_id = mail_msg.id
-            # C17 (C17-fix): Bus notify event='incoming_message' for own
-            # messages too (Design §3.3 point 3c) so OWL components in other
-            # tabs/devices see realtime updates when an agent sends.
-            # Use outgoing message_data shape compatible with inbound bus
-            # payload: text snippet, event_name='message.text.sent' marker
-            # so OWL thread refreshes consistently.
+        sent = messages.filtered(lambda m: m.state == 'sent')
+        if sent:
+            self._zalo_mirror_outgoing(sent, text)
             self.chatbot_id._push_incoming_message_bus(
                 self,
                 {
-                    'message_id': res.get('message_id'),
+                    'message_id': sent[0].message_id,
                     'text': text,
                     'event_name': 'message.text.sent',
                 },
                 'message.text.sent',
             )
+        return messages
+
+    def _zalo_lock_for_send(self):
+        """Take the rows a send writes before Zalo is called.
+
+        Odoo replays a request that hits a concurrent update. An incoming
+        message committed meanwhile updates the same conversation and channel:
+        if that conflict surfaced after Zalo had the reply, the customer got
+        it again on each replay. Locked first, the conflict (if any) comes
+        before anything leaves, and the incoming job waits instead.
+        """
+        self.env.flush_all()
+        self.env.cr.execute(
+            "SELECT id FROM zalo_conversation WHERE id = %s FOR NO KEY UPDATE", [self.id])
+        if self._mail_channel_id:
+            self.env.cr.execute(
+                "SELECT id FROM discuss_channel WHERE id = %s FOR NO KEY UPDATE", [self._mail_channel_id.id])
+
+    # Zalo Bot API (sendPhoto, sendFile docs of 2026-10-14).
+    _ZALO_PHOTO_TYPES = ('image/jpeg', 'image/png', 'image/webp')
+    _ZALO_PHOTO_MAX_BYTES = 10 * 1024 * 1024
+    _ZALO_FILE_MAX_BYTES = 50 * 1024 * 1024
+    _ZALO_FILE_EXTENSIONS = frozenset((
+        'pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'odt', 'ods', 'odp', 'rtf', 'txt', 'csv',
+        'zip', 'rar', '7z', 'gz',
+        'png', 'jpg', 'jpeg', 'gif', 'webp',
+        'mp3', 'm4a', 'aac', 'wav', 'mp4', 'mov',
+    ))
+
+    def _zalo_outbound_plan(self, attachments):
+        """``[(attachment, 'photo' | 'file', file name)]`` for what Zalo takes.
+
+        Pictures Zalo shows inline go with sendPhoto; anything else on Zalo's
+        list (GIFs and big pictures included) with sendFile. Raise when a file
+        cannot be sent, so that nothing leaves half sent.
+        """
+        plan, refused = [], []
+        for attachment in attachments:
+            name = self._zalo_file_name(attachment)
+            extension = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+            size = attachment.file_size or 0
+            if attachment.mimetype in self._ZALO_PHOTO_TYPES and size <= self._ZALO_PHOTO_MAX_BYTES:
+                plan.append((attachment, 'photo', name))
+            elif extension in self._ZALO_FILE_EXTENSIONS and size <= self._ZALO_FILE_MAX_BYTES:
+                plan.append((attachment, 'file', name))
+            else:
+                refused.append(name)
+        if refused:
+            raise ValidationError(_(
+                "Zalo không nhận được: %(files)s. Zalo nhận ảnh và tài liệu (PDF, Word, Excel, "
+                "PowerPoint, TXT, CSV, ZIP, RAR, 7z, MP3, MP4…), tối đa 50 MB mỗi tệp.",
+                files=", ".join(refused),
+            ))
+        return plan
+
+    @staticmethod
+    def _zalo_file_name(attachment):
+        """The attachment's name, with an extension Zalo can check against its list."""
+        name = (attachment.name or 'tep').replace('\\', '/').rsplit('/', 1)[-1]
+        if '.' not in name:
+            extension = mimetypes.guess_extension(attachment.mimetype or '') or ''
+            name += {'.jpe': '.jpg'}.get(extension, extension)
+        return name
+
+    def _zalo_record_result(self, msg, result):
+        """State, Zalo message id or error of one sent message, and its audit line."""
+        if result.get('ok'):
+            res = result.get('result') or {}
+            msg.write({
+                'state': 'sent',
+                'message_id': res.get('message_id'),
+                'sent_at': fields.Datetime.now(),
+            })
+            action, details = 'message_sent', {'message_id': res.get('message_id')}
         else:
-            # Failure
             error_code = result.get('error_code', 0)
             error_msg = result.get('description', 'Unknown error')
-            msg.write({
-                'state': 'failed',
-                'error_code': error_code,
-                'error_message': error_msg,
-            })
-            # Audit: message_failed
-            self.env['zalo.chatbot.audit'].sudo().create({
-                'chatbot_id': self.chatbot_id.id,
-                'conversation_id': self.id,
-                'action': 'message_failed',
-                'actor_id': self.env.user.id,
-                'actor_type': 'user',
-                'details': json.dumps({'error_code': error_code, 'error': error_msg}),
-            })
+            msg.write({'state': 'failed', 'error_code': error_code, 'error_message': error_msg})
+            action, details = 'message_failed', {'error_code': error_code, 'error': error_msg}
+        self.env['zalo.chatbot.audit'].sudo().create({
+            'chatbot_id': self.chatbot_id.id,
+            'conversation_id': self.id,
+            'action': action,
+            'actor_id': self.env.user.id,
+            'actor_type': 'user',
+            'details': json.dumps(details),
+        })
 
-        return msg
+    def _zalo_mirror_outgoing(self, sent, text):
+        """Show what was sent in the conversation's Discuss channel.
+
+        Sent from Discuss (``_zalo_skip_forward``), the agent's post is already
+        there: link to it instead of posting it twice.
+        """
+        if not self._mail_channel_id:
+            return
+        from_discuss = self.env.context.get('_zalo_skip_forward')
+        if from_discuss:
+            post_id = self.env.context.get('_zalo_discuss_message_id')
+            if post_id:
+                sent[0].mail_message_id = post_id
+            return
+        # Odoo 19 message_post takes HTML as Markup; the text is escaped first.
+        post_kwargs = {
+            'body': Markup("<p>%s</p>") % text if text else Markup(''),
+            'message_type': 'comment',
+            'author_id': self.env.user.partner_id.id,
+            'subtype_xmlid': 'mail.mt_note',
+        }
+        if sent.attachment_ids:
+            post_kwargs['attachment_ids'] = sent.attachment_ids.ids
+        mail_msg = self._mail_channel_id.sudo().with_context(
+            mail_create_nosubscribe=True,
+            _zalo_skip_forward=True,
+        ).message_post(**post_kwargs)
+        sent[0].mail_message_id = mail_msg.id
 
     # ===== Button action (Cycle 23) =====
 
@@ -839,20 +858,44 @@ class ZaloConversation(models.Model):
             [('conversation_id', '=', self.id)], order='sent_at desc, id desc', limit=limit,
         ).sorted(lambda m: (m.sent_at or fields.Datetime.now(), m.id))
         can_delete = self.sudo().chatbot_id._get_user_role(self.env.user) in ('admin', 'supervisor')
+        from ..services.zalo_chatbot_service import ZaloChatbotService
         result = []
         for message in messages:
             values = {name: message[name] for name in self._THREAD_FIELDS}
             values['can_delete'] = can_delete
+            # Customers' ":d" reads as 😄, as in Discuss; the record keeps what Zalo sent.
+            values['text_display'] = (
+                ZaloChatbotService._smiley_to_unicode(message.text_content)
+                if message.direction == 'incoming' and message.text_content else message.text_content
+            )
             values['sent_at'] = fields.Datetime.to_string(message.sent_at) if message.sent_at else False
             values['agent_id'] = [message.agent_id.id, message.agent_id.name] if message.agent_id else False
             values['attachment_ids'] = [{
                 'id': att.id,
                 'name': att.name,
                 'mimetype': att.mimetype,
+                'file_size': att.file_size,
                 'url': self._thread_attachment_url(att),
             } for att in message.attachment_ids]
             result.append(values)
         return result
+
+    def get_chat_header(self):
+        """Who the chat is with, on which bot, in which state, handled by whom."""
+        self.ensure_one()
+        try:
+            self._check_user_access('read')
+        except AccessDenied as e:
+            raise AccessError(e.args[0] if e.args else _("Access Denied")) from None
+        conv = self.sudo()
+        return {
+            'name': conv.external_user_name or conv.name or conv.external_user_id,
+            'bot_name': conv.chatbot_id.name,
+            'state': conv.state,
+            'state_label': dict(conv._fields['state']._description_selection(self.env)).get(conv.state),
+            'agent_name': conv.assigned_agent_id.name or False,
+            'is_protected_user': conv.is_protected_user,
+        }
 
     def write(self, vals):
         from .zalo_message import check_internal_links
@@ -1106,37 +1149,6 @@ class ZaloConversation(models.Model):
 
     # ===== W1 Photo Workaround (Cycle 25) =====
 
-    def _get_photo_url_from_attachment(self, attachment_id):
-        """Generate URL kèm access_token cho Zalo Bot API từ ir.attachment.
-
-        Cycle 25: TDD - W1 workaround (FRS §8.5 W1).
-        Zalo sendPhoto chỉ nhận URL → host qua Odoo /web/image/<id>.
-
-        Defect C fix (2026-06-09): Server Zalo fetch URL ẨN DANH (không có
-        session Odoo). Attachment của Discuss/mail.message bị access-control nên
-        ``/web/image/<id>`` trả 403 → ảnh KHÔNG render dù sendPhoto ack
-        ``ok=true``. Phải cấp + append ``?access_token=<token>`` (route
-        ``/web/image`` validate token này qua ``ir.binary._find_record``) để
-        Zalo tải được ảnh mà không cần đăng nhập.
-
-        Args:
-            attachment_id: ir.attachment ID
-
-        Returns:
-            str: URL kèm token (vd: https://erp.example.com/web/image/123?access_token=ab…)
-        """
-        base_url = self.env['ir.config_parameter'].sudo().get_param(
-            'web.base.url', default='http://localhost:8069'
-        )
-        # generate_access_token() trả list[str] (1 token / record); idempotent:
-        # tái dùng token cũ nếu attachment đã có.
-        attachment = self.env['ir.attachment'].browse(attachment_id)
-        # The URL below is public: only hand it out for files the caller can read.
-        attachment.check_access('read')
-        attachment = attachment.sudo()
-        token = attachment.access_token or attachment.generate_access_token()[0]
-        return f"{base_url}/web/image/{attachment_id}?access_token={token}"
-
     def action_send_photo_from_attachment(self, attachment_id, caption=None):
         """Gửi ảnh từ ir.attachment qua Zalo (W1 workaround).
 
@@ -1160,9 +1172,8 @@ class ZaloConversation(models.Model):
             raise ValidationError(
                 _("Attachment ID %s không tồn tại.") % attachment_id
             )
-
-        photo_url = self._get_photo_url_from_attachment(attachment.id)
-        return self.action_send_photo(photo_url, caption=caption)
+        # Uploaded to Zalo: no public URL to the file, and up to 10 MB.
+        return self.action_send_text(caption or '', attachment_ids=attachment.ids)
 
     # ===== Cron methods (Cycle 22) =====
 

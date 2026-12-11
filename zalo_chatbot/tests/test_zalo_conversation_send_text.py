@@ -62,6 +62,7 @@ class FakeZaloApi:
         self.raise_on_send = raise_on_send
         self.calls = []
         self.photo_calls = []
+        self.file_calls = []
 
     def send_message(self, chat_id, text):
         self.calls.append({'chat_id': chat_id, 'text': text})
@@ -74,6 +75,20 @@ class FakeZaloApi:
             'chat_id': chat_id,
             'photo': photo,
             'caption': caption,
+        })
+        return self.send_photo_response
+
+    def send_photo_file(self, chat_id, content, filename, mimetype, caption=None):
+        self.photo_calls.append({
+            'chat_id': chat_id, 'content': content, 'filename': filename,
+            'mimetype': mimetype, 'caption': caption,
+        })
+        return self.send_photo_response
+
+    def send_file(self, chat_id, content, filename, mimetype, caption=None):
+        self.file_calls.append({
+            'chat_id': chat_id, 'content': content, 'filename': filename,
+            'mimetype': mimetype, 'caption': caption,
         })
         return self.send_photo_response
 
@@ -311,10 +326,8 @@ class TestZaloConversationActionSendText(TransactionCase):
     def test_send_text_with_image_attachment_creates_photo_message(self):
         """Image attachment → gọi sendPhoto + tạo mail.message với attachment_ids.
 
-        Design §3.3:
-        - For images: call Zalo sendPhoto for each (with URL)
-        - Create mail.message via channel.message_post(body=text, attachment_ids=[...])
-        - Single zalo.message per call (kể cả multi image)
+        The picture is uploaded to Zalo (sendPhoto, multipart), not linked by
+        URL: Zalo refuses URLs over 2 MB and the link made the file public.
         """
         image_att = self._create_image_attachment(self.conversation)
         fake_api = FakeZaloApi()
@@ -327,12 +340,11 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Xem ảnh nè', attachment_ids=[image_att.id],
             )
 
-        # Zalo API: gọi sendPhoto với URL Odoo /web/image/<id>
+        # Zalo API: sendPhoto with the picture's bytes
         self.assertEqual(len(fake_api.photo_calls), 1)
         photo_call = fake_api.photo_calls[0]
         self.assertEqual(photo_call['chat_id'], 'user_send_text_001')
-        self.assertIn(str(image_att.id), photo_call['photo'])
-        self.assertIn('web/image', photo_call['photo'])
+        self.assertEqual(photo_call['content'], image_att.raw)
         self.assertEqual(photo_call['caption'], 'Xem ảnh nè')
 
         # zalo.message state=sent
@@ -344,13 +356,8 @@ class TestZaloConversationActionSendText(TransactionCase):
         self.assertIn(image_att, msg.mail_message_id.attachment_ids)
 
     def test_send_text_with_file_attachment_creates_message_with_attachment(self):
-        """File attachment (không phải image) → KHÔNG gọi sendPhoto,
-        vẫn tạo mail.message với attachment_ids.
-
-        Design §3.3: For files: call Zalo sendMessage with file link (if supported).
-        Trong phạm vi C17: file attachment vẫn cho mirror trong mail.message,
-        Zalo sendMessage vẫn được gọi với text. (File upload qua Zalo
-        sendMessage không hỗ trợ trong C17 này — chỉ image.)
+        """A document goes to the customer with sendFile, the text as caption,
+        and shows in Discuss. Before, only the text left: the file stayed in Odoo.
         """
         file_att = self._create_file_attachment(self.conversation)
         fake_api = FakeZaloApi()
@@ -363,8 +370,12 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Xem file', attachment_ids=[file_att.id],
             )
 
-        # Zalo API: KHÔNG gọi sendPhoto (file không phải image)
+        # Zalo API: sendFile with the document, not sendPhoto nor a bare text
         self.assertEqual(len(fake_api.photo_calls), 0)
+        self.assertEqual(len(fake_api.calls), 0)
+        self.assertEqual(len(fake_api.file_calls), 1)
+        self.assertEqual(fake_api.file_calls[0]['caption'], 'Xem file')
+        self.assertEqual(msg.message_type, 'file')
 
         # zalo.message vẫn created
         self.assertEqual(msg.state, 'sent')

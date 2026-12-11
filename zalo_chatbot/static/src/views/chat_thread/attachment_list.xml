@@ -1,25 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="zalo_chatbot.AttachmentList" owl="1">
-        <div class="o_attachment_list d-flex flex-wrap gap-1 mt-1">
+        <div class="o_attachment_list">
             <t t-foreach="props.attachments" t-as="att" t-key="att.id">
                 <t t-if="isImage(att.mimetype)">
-                    <a t-att-href="att.url" target="_blank">
-                        <img t-att-src="att.url"
-                             t-att-alt="att.name"
-                             class="o_attachment_image img-thumbnail"
-                             style="max-height: 150px; max-width: 200px;"/>
+                    <a t-att-href="att.url" target="_blank" t-att-title="att.name">
+                        <img t-att-src="att.url" t-att-alt="att.name" class="o_attachment_image"/>
                     </a>
                 </t>
                 <t t-elif="isAudio(att.mimetype)">
-                    <audio controls="controls" preload="none" t-att-src="att.url" style="max-width: 260px;"/>
+                    <audio controls="controls" preload="none" t-att-src="att.url" class="o_zalo_audio"/>
                 </t>
                 <t t-else="">
-                    <a t-att-href="att.url"
-                       t-att-download="att.name"
-                       class="o_attachment_file badge bg-light text-dark border d-inline-flex align-items-center gap-1 p-2">
-                        <i class="fa fa-file"/>
-                        <span t-esc="att.name"/>
+                    <a t-att-href="att.url" t-att-download="att.name" class="o_zalo_file_card"
+                       t-att-title="'Tải ' + att.name">
+                        <i t-attf-class="fa {{ fileIcon(att) }} fa-lg" aria-hidden="true"/>
+                        <span class="o_zalo_file_name" t-esc="att.name"/>
+                        <span t-if="att.file_size" class="o_zalo_file_size" t-esc="formatSize(att.file_size)"/>
                     </a>
                 </t>
             </t>

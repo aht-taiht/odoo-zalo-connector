@@ -280,7 +280,7 @@ class TestImageOnlySend(_ZaloCase):
             'name': 'mine.png', 'raw': b'\x89PNG' + b'0' * 200, 'mimetype': 'image/png',
             'res_model': 'zalo.conversation', 'res_id': self.conv_a.id})
         fake = MagicMock()
-        fake.send_photo.return_value = {'ok': True, 'result': {'message_id': 'img_only'}}
+        fake.send_photo_file.return_value = {'ok': True, 'result': {'message_id': 'img_only'}}
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=fake):
             msg = self.conv_a.with_user(self.agent).action_send_text('', attachment_ids=[img.id])
         self.assertEqual(msg.state, 'sent')
@@ -419,7 +419,7 @@ class TestThreadMessages(_ZaloCase):
             'name': 'size.png', 'raw': b'\x89PNG' + b'0' * 200, 'mimetype': 'image/png',
             'res_model': 'zalo.conversation', 'res_id': self.conv_a.id})
         fake = MagicMock()
-        fake.send_photo.return_value = {'ok': True, 'result': {'message_id': 'thread_img'}}
+        fake.send_photo_file.return_value = {'ok': True, 'result': {'message_id': 'thread_img'}}
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=fake):
             sent = self.conv_a.with_user(self.agent).action_send_text('Bảng size', attachment_ids=[img.id])
         self.assertEqual(sent.attachment_ids, img)

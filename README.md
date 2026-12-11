@@ -46,6 +46,9 @@ Sharing a bot: paste its share link from the Zalo app in **Chat Link** on the bo
 QR code to print or post. Zalo's Bot API returns no link or QR code for a bot.
 - The webhook refuses calls without the bot's secret (and with a wrong `X-Bot-Signature` when Zalo
   sends one). A bot without a secret accepts nothing.
+- Replies upload pictures (sendPhoto, JPEG/PNG/WebP up to 10 MB) and documents (sendFile, up to
+  50 MB, Zalo's list of types) to Zalo: no public link to an Odoo file is made. Upgrading to 2.4.0
+  withdraws the links earlier versions made for pictures.
 - Customer pictures are private attachments of the conversation, downloaded only from Zalo media
   domains (system parameter `zalo_chatbot.media_domains`).
 

@@ -92,16 +92,38 @@ export class ZaloChatbotComposer extends Component {
         }
         this.state.sending = true;
         try {
-            await this.props.onSendMessage(
+            const accepted = await this.props.onSendMessage(
                 text,
                 this.state.attachments.map(a => a.id)
             );
-            this.state.text = "";
-            this.state.attachments = [];
+            // Keep what the agent wrote when the server refused it.
+            if (accepted !== false) {
+                this.state.text = "";
+                this.state.attachments = [];
+            }
         } catch (e) {
             this.notification.add(`Gửi thất bại: ${e.message}`, { type: "danger" });
         }
         this.state.sending = false;
+    }
+
+    get canSend() {
+        const length = this.state.text.trim().length;
+        return !this.state.sending && length <= 2000 && (length > 0 || this.state.attachments.length > 0);
+    }
+
+    get charsLeft() {
+        return 2000 - this.state.text.length;
+    }
+
+    /** What Zalo can receive (sendPhoto, sendFile), for the file picker. */
+    get acceptedFiles() {
+        return [
+            "image/jpeg", "image/png", "image/webp", "image/gif",
+            ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".odt", ".ods", ".odp",
+            ".rtf", ".txt", ".csv", ".zip", ".rar", ".7z", ".gz",
+            ".mp3", ".m4a", ".aac", ".wav", ".mp4", ".mov",
+        ].join(",");
     }
 
     _onKeyDown(ev) {

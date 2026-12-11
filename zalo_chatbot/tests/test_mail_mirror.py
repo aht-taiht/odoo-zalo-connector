@@ -386,35 +386,31 @@ class TestDiscussImageForward(TransactionCase):
             )
 
     def test_image_only_discuss_post_forwarded_via_send_photo(self):
-        """Post image-only (body rỗng) → send_photo được gọi, KHÔNG send_message."""
+        """Post image-only (body rỗng) → the picture is uploaded, no empty text."""
         from unittest.mock import MagicMock
         att = self._make_image_attachment()
         mock_api = MagicMock()
-        mock_api.send_photo.return_value = {'ok': True, 'result': {'message_id': 'z_img'}}
+        mock_api.send_photo_file.return_value = {'ok': True, 'result': {'message_id': 'z_img'}}
         mock_api.send_message.return_value = {'ok': True, 'result': {'message_id': 'z_txt'}}
 
         self._post_to_channel(mock_api, body='', attachment_ids=[att.id])
 
         self.assertTrue(
-            mock_api.send_photo.called,
-            "Ảnh post trong Discuss phải được forward sang Zalo qua send_photo.",
+            mock_api.send_photo_file.called,
+            "Ảnh post trong Discuss phải được forward sang Zalo qua sendPhoto.",
         )
         self.assertFalse(
             mock_api.send_message.called,
             "Image-only post KHÔNG được gửi text rỗng qua send_message.",
         )
-        photo_arg = mock_api.send_photo.call_args.kwargs.get('photo', '')
-        self.assertIn(
-            f'/web/image/{att.id}', photo_arg,
-            "send_photo phải nhận URL /web/image/<att_id> của ảnh.",
-        )
+        self.assertEqual(mock_api.send_photo_file.call_args.kwargs.get('content'), att.raw)
 
     def test_image_with_text_uses_text_as_caption(self):
         """Post ảnh + text → send_photo với caption=text."""
         from unittest.mock import MagicMock
         att = self._make_image_attachment(name='pic2.png')
         mock_api = MagicMock()
-        mock_api.send_photo.return_value = {'ok': True, 'result': {'message_id': 'z_img2'}}
+        mock_api.send_photo_file.return_value = {'ok': True, 'result': {'message_id': 'z_img2'}}
 
         # Body plain text: composer Discuss thật gửi HTML cấu trúc; message_post
         # tự bọc thành <p>...</p>. Truyền plain để khỏi bị double-escape trong
@@ -423,27 +419,21 @@ class TestDiscussImageForward(TransactionCase):
             mock_api, body='Đây là ảnh', attachment_ids=[att.id],
         )
 
-        self.assertTrue(mock_api.send_photo.called)
+        self.assertTrue(mock_api.send_photo_file.called)
         self.assertEqual(
-            mock_api.send_photo.call_args.kwargs.get('caption'), 'Đây là ảnh',
-            "Text đi kèm ảnh phải trở thành caption của send_photo.",
+            mock_api.send_photo_file.call_args.kwargs.get('caption'), 'Đây là ảnh',
+            "Text đi kèm ảnh phải trở thành caption của sendPhoto.",
         )
 
-    def test_photo_url_includes_access_token(self):
-        """Defect C: URL ảnh gửi sang Zalo phải kèm ``access_token``.
-
-        Server Zalo fetch URL ẨN DANH (không có session Odoo). Attachment của
-        Discuss/mail.message bị access-control → ``/web/image/<id>`` trả 403 →
-        ảnh KHÔNG render dù sendPhoto ack ``ok=true``. Phải append
-        ``?access_token=<token>`` (route /web/image hỗ trợ) để Zalo tải được.
-        """
+    def test_forwarded_picture_gets_no_public_token(self):
+        """Before, the picture went as /web/image/<id>?access_token=…, a link
+        anyone holding it could open. It is uploaded now."""
+        from unittest.mock import MagicMock
         att = self._make_image_attachment(name='pic_token.png')
-        url = self.conv._get_photo_url_from_attachment(att.id)
-        self.assertIn(f'/web/image/{att.id}', url)
-        self.assertIn('access_token=', url)
-        # Token trong URL phải khớp token đã lưu trên attachment (verify được).
-        self.assertTrue(att.access_token, "Attachment phải được cấp access_token.")
-        self.assertIn(att.access_token, url)
+        mock_api = MagicMock()
+        mock_api.send_photo_file.return_value = {'ok': True, 'result': {'message_id': 'z_tok'}}
+        self._post_to_channel(mock_api, body='', attachment_ids=[att.id])
+        self.assertFalse(att.sudo().access_token)
 
     def test_text_only_post_still_uses_send_message(self):
         """Regression: post text thuần (không ảnh) vẫn đi qua send_message."""

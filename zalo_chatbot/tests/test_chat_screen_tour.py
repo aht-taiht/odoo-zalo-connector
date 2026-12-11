@@ -27,3 +27,26 @@ class TestChatScreenTour(HttpCase):
 
         self.start_tour(f'/odoo/action-zalo_chatbot.action_zalo_conversation/{conv.id}',
                         'zalo_sticker_shown_once_tour', login='admin')
+
+    def test_chat_screen_shows_who_when_and_what_failed(self):
+        bot = self.env['zalo.chatbot'].create({'name': 'UI bot', 'type': 'personal', 'bot_token': '666:UI'})
+        admin = self.env.ref('base.user_admin')
+        self.env['zalo.chatbot.member'].create({'chatbot_id': bot.id, 'user_id': admin.id, 'role': 'supervisor'})
+        conv = self.env['zalo.conversation'].create({
+            'chatbot_id': bot.id, 'external_user_id': 'ui_cust', 'external_user_name': 'Khách UI'})
+        Msg = self.env['zalo.message']
+        Msg.create({'conversation_id': conv.id, 'direction': 'incoming', 'message_type': 'text',
+                    'text_content': ':d', 'author_type': 'external'})
+        pdf = self.env['ir.attachment'].create({
+            'name': 'bao-gia.pdf', 'raw': b'%PDF' + b'1' * 3000, 'mimetype': 'application/pdf',
+            'res_model': 'zalo.conversation', 'res_id': conv.id})
+        Msg.create({'conversation_id': conv.id, 'direction': 'outgoing', 'message_type': 'file',
+                    'file_name': 'bao-gia.pdf', 'author_type': 'agent', 'agent_id': admin.id,
+                    'state': 'sent', 'attachment_ids': [(6, 0, pdf.ids)]})
+        Msg.create({'conversation_id': conv.id, 'direction': 'outgoing', 'message_type': 'photo',
+                    'author_type': 'agent', 'agent_id': admin.id, 'state': 'failed',
+                    'error_message': 'Ảnh không hợp lệ'})
+        conv.sudo().write({'state': 'open'})
+
+        self.start_tour(f'/odoo/action-zalo_chatbot.action_zalo_conversation/{conv.id}',
+                        'zalo_chat_screen_tour', login='admin')

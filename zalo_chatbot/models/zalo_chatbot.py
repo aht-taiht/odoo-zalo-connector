@@ -252,6 +252,7 @@ class ZaloChatbot(models.Model):
 
     # ===== Service method: process_incoming (Cycle 14, refactored in Cycle 25) =====
 
+    @api.private  # runs as superuser: only the webhook's queue job may call it, not RPC
     def process_incoming(self, payload):
         """Process webhook payload từ Zalo Bot Platform.
 

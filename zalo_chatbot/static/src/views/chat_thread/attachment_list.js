@@ -27,4 +27,38 @@ export class ZaloChatbotAttachmentList extends Component {
     isAudio(mimetype) {
         return (mimetype || '').startsWith('audio/');
     }
+
+    fileIcon(att) {
+        const name = (att.name || "").toLowerCase();
+        const mimetype = att.mimetype || "";
+        if (mimetype === "application/pdf" || name.endsWith(".pdf")) {
+            return "fa-file-pdf-o";
+        }
+        if (/\.(docx?|odt|rtf)$/.test(name)) {
+            return "fa-file-word-o";
+        }
+        if (/\.(xlsx?|ods|csv)$/.test(name)) {
+            return "fa-file-excel-o";
+        }
+        if (/\.(pptx?|odp)$/.test(name)) {
+            return "fa-file-powerpoint-o";
+        }
+        if (/\.(zip|rar|7z|gz)$/.test(name)) {
+            return "fa-file-archive-o";
+        }
+        if (mimetype.startsWith("video/")) {
+            return "fa-file-video-o";
+        }
+        return "fa-file-o";
+    }
+
+    formatSize(bytes) {
+        if (bytes < 1024) {
+            return `${bytes} B`;
+        }
+        if (bytes < 1024 * 1024) {
+            return `${Math.round(bytes / 1024)} KB`;
+        }
+        return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    }
 }

@@ -38,7 +38,7 @@ class ZaloBotPlatformService:
         self.bot_token = bot_token
         self.timeout = timeout
 
-    def _call(self, method: str, params: Optional[dict] = None) -> dict:
+    def _call(self, method: str, params: Optional[dict] = None, files: Optional[dict] = None) -> dict:
         """Gọi API endpoint.
 
         Returns:
@@ -56,9 +56,20 @@ class ZaloBotPlatformService:
             )
 
         try:
-            response = requests.post(url, json=params or {}, timeout=self.timeout)
-            response.raise_for_status()
-            data = response.json()
+            if files:
+                # Under Odoo's 120 s request limit, so a slow upload fails cleanly instead of being killed.
+                response = requests.post(url, data=params or {}, files=files, timeout=max(self.timeout, 60))
+            else:
+                response = requests.post(url, json=params or {}, timeout=self.timeout)
+            # Zalo explains a refusal (file too large, bad type...) in the
+            # JSON body, whatever the HTTP status: keep its description.
+            try:
+                data = response.json()
+            except ValueError:
+                data = None
+            if not isinstance(data, dict) or 'ok' not in data:
+                response.raise_for_status()
+                raise ValueError("unexpected response from Zalo")
             if not data.get('ok'):
                 _logger.warning(
                     "Zalo Bot API error: method=%s code=%s desc=%s",
@@ -118,6 +129,31 @@ class ZaloBotPlatformService:
                 }
             params['caption'] = caption
         return self._call('sendPhoto', params)
+
+    def send_photo_file(self, chat_id: str, content: bytes, filename: str, mimetype: str,
+                        caption: Optional[str] = None) -> dict:
+        """Upload a picture (JPEG, PNG or WebP, up to 10 MB) with an optional caption.
+
+        Uploading needs no public URL, which Zalo would only accept up to 2 MB.
+        """
+        data = {'chat_id': chat_id}
+        if caption:
+            if len(caption) > 2000:
+                return {'ok': False, 'error_code': 400,
+                        'description': f'Caption length {len(caption)} not in 1-2000'}
+            data['caption'] = caption
+        return self._call('sendPhoto', data, files={'photo': (filename, content, mimetype)})
+
+    def send_file(self, chat_id: str, content: bytes, filename: str, mimetype: str,
+                  caption: Optional[str] = None) -> dict:
+        """Upload a document (up to 50 MB; Zalo's list of types) with an optional caption."""
+        data = {'chat_id': chat_id, 'file_name': filename[:255]}
+        if caption:
+            if len(caption) > 2000:
+                return {'ok': False, 'error_code': 400,
+                        'description': f'Caption length {len(caption)} not in 1-2000'}
+            data['caption'] = caption
+        return self._call('sendFile', data, files={'file': (filename, content, mimetype)})
 
     def send_sticker(self, chat_id: str, sticker: str) -> dict:
         """Gửi sticker (ID từ stickers.zaloapp.com).

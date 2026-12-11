@@ -1,21 +1,342 @@
-/* Zalo Chatbot - Mobile Responsive SCSS */
-/* Cycle 28: TDD - FRS §5 mobile responsive */
+/* Zalo Chatbot - chat screen and responsive tweaks.
+ *
+ * Design intent:
+ * - Font neo: Odoo's own backend font. This app installs on other people's Odoo,
+ *   it must read as part of their theme, not bring its own.
+ * - Màu suy từ: Bootstrap/Odoo variables (--bs-primary-bg-subtle, --bs-secondary-bg,
+ *   --bs-border-color, --bs-danger-text-emphasis), so dark mode follows on its own.
+ * - Lệch có chủ đích: the day separator is the one editorial detail (a 1px rule
+ *   with a small spaced capital label); agent messages carry the agent's name,
+ *   customer messages do not (the header already names the customer).
+ */
+
+/* ===== Chat screen ===== */
+.o_zalo_chatbot_chat_thread_page {
+    height: 100%;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.o_zalo_chatbot_thread {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background-color: var(--bs-body-bg);
+
+    .o_zalo_chat_header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 18px;
+        border-bottom: 1px solid var(--bs-border-color);
+        background-color: var(--bs-body-bg);
+    }
+
+    .o_zalo_back {
+        font-size: 1.1rem;
+        line-height: 1;
+    }
+
+    .o_zalo_chat_name {
+        margin: 0;
+        font-size: 1.15rem;
+        font-weight: 600;
+        color: var(--bs-emphasis-color);
+    }
+
+    .o_zalo_chat_context {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 13px;
+        font-size: 0.8125rem;
+        color: var(--bs-secondary-color);
+    }
+
+    .o_zalo_state {
+        font-weight: 500;
+        background-color: var(--bs-secondary-bg);
+        color: var(--bs-emphasis-color);
+    }
+
+    .o_zalo_state_open {
+        background-color: var(--bs-warning-bg-subtle);
+        color: var(--bs-warning-text-emphasis);
+    }
+
+    .o_zalo_state_assigned,
+    .o_zalo_state_waiting {
+        background-color: var(--bs-info-bg-subtle);
+        color: var(--bs-info-text-emphasis);
+    }
+
+    .o_thread_messages {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding: 10px 18px 18px;
+        background-color: var(--bs-tertiary-bg);
+    }
+
+    .o_zalo_empty {
+        padding: 72px 18px;
+    }
+
+    /* The one editorial detail: a hairline with a small spaced label. */
+    .o_zalo_day_separator {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 18px 0 10px;
+        font-size: 0.6875rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--bs-secondary-color);
+
+        &::before,
+        &::after {
+            content: "";
+            flex: 1;
+            border-top: 1px solid var(--bs-border-color);
+        }
+    }
+
+    .o_message {
+        display: flex;
+        flex-direction: column;
+        margin-top: 3px;
+
+        &.o_zalo_run_start {
+            margin-top: 13px;
+        }
+    }
+
+    .o_zalo_msg_incoming {
+        align-items: flex-start;
+    }
+
+    .o_zalo_msg_outgoing {
+        align-items: flex-end;
+    }
+
+    .o_zalo_msg_author {
+        margin: 0 6px 3px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        color: var(--bs-secondary-color);
+    }
+
+    .o_message_bubble {
+        position: relative;
+        max-width: #{"min(70%, 560px)"};
+        padding: 7px 11px 5px;
+        border-radius: 15px;
+        overflow-wrap: anywhere;
+        color: var(--bs-body-color);
+    }
+
+    .o_zalo_msg_incoming .o_message_bubble {
+        background-color: var(--bs-body-bg);
+        border: 1px solid var(--bs-border-color);
+        border-bottom-left-radius: 4px;
+    }
+
+    .o_zalo_msg_outgoing .o_message_bubble {
+        background-color: var(--bs-primary-bg-subtle);
+        border: 1px solid var(--bs-primary-border-subtle);
+        border-bottom-right-radius: 4px;
+
+        &.o_zalo_failed {
+            border-color: var(--bs-danger-border-subtle);
+        }
+    }
+
+    .o_zalo_text {
+        white-space: pre-wrap;
+    }
+
+    .o_zalo_link {
+        padding-left: 10px;
+        margin-bottom: 4px;
+        border-left: 3px solid var(--bs-border-color);
+    }
+
+    .o_zalo_sticker {
+        max-width: 120px;
+        max-height: 120px;
+    }
+
+    .o_zalo_photo {
+        display: block;
+        max-width: 100%;
+        max-height: 240px;
+        margin-bottom: 4px;
+        border-radius: 10px;
+    }
+
+    .o_zalo_msg_meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 6px;
+        margin-top: 2px;
+        font-size: 0.6875rem;
+        color: var(--bs-secondary-color);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Deleting is rare: the bin stays faint (touch screens have no hover)
+       and comes forward under the pointer. */
+    .o_zalo_delete_message {
+        font-size: 0.75rem;
+        opacity: 0.45;
+        transition: opacity 0.15s;
+
+        &:focus-visible {
+            opacity: 1;
+        }
+    }
+
+    .o_message_bubble:hover .o_zalo_delete_message {
+        opacity: 0.9;
+    }
+
+    .o_zalo_msg_error {
+        max-width: #{"min(70%, 560px)"};
+        margin: 3px 6px 0;
+        font-size: 0.75rem;
+        color: var(--bs-danger-text-emphasis);
+    }
+
+    .o_attachment_list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 2px 0 4px;
+    }
+
+    .o_attachment_image {
+        display: block;
+        max-width: 240px;
+        max-height: 240px;
+        border-radius: 10px;
+        object-fit: cover;
+    }
+
+    .o_zalo_audio {
+        max-width: 260px;
+    }
+
+    .o_zalo_file_card {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 280px;
+        padding: 8px 11px;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 10px;
+        background-color: var(--bs-body-bg);
+        color: var(--bs-body-color);
+        text-decoration: none;
+
+        &:hover {
+            border-color: var(--bs-primary-border-subtle);
+        }
+
+        .fa {
+            color: var(--bs-secondary-color);
+        }
+    }
+
+    .o_zalo_file_name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .o_zalo_file_size {
+        flex: none;
+        font-size: 0.75rem;
+        color: var(--bs-secondary-color);
+    }
+
+    .o_zalo_chatbot_composer {
+        padding: 10px 18px 6px;
+        border-top: 1px solid var(--bs-border-color);
+        background-color: var(--bs-body-bg);
+    }
+
+    .o_attachment_preview {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-bottom: 6px;
+    }
+
+    .o_zalo_chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        max-width: 260px;
+        padding: 3px 6px 3px 10px;
+        border: 1px solid var(--bs-border-color);
+        border-radius: 999px;
+        background-color: var(--bs-secondary-bg);
+        font-size: 0.8125rem;
+
+        .btn-close {
+            font-size: 0.55rem;
+        }
+    }
+
+    .o_zalo_chip_name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .o_zalo_composer_row {
+        display: flex;
+        align-items: flex-end;
+        gap: 6px;
+
+        textarea {
+            resize: none;
+        }
+    }
+
+    .o_zalo_composer_hint {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 3px;
+        font-size: 0.6875rem;
+        color: var(--bs-secondary-color);
+    }
+}
 
 /* ===== Mobile breakpoint (max-width: 768px) ===== */
 @media (max-width: 768px) {
-    /* Stack columns vertically */
-    .o_zalo_chatbot_thread .o_thread_messages {
-        max-height: 50vh !important;
-    }
+    .o_zalo_chatbot_thread {
+        .o_message_bubble,
+        .o_zalo_msg_error {
+            max-width: 85%;
+        }
 
-    /* Larger touch targets */
-    .o_zalo_chatbot_thread .o_thread_input textarea {
-        font-size: 16px; /* Tránh zoom iOS */
-    }
+        .o_zalo_composer_row textarea {
+            font-size: 16px; /* Tránh zoom iOS */
+        }
 
-    .o_zalo_chatbot_thread .o_thread_input button {
-        min-width: 48px;
-        min-height: 48px;
+        .o_zalo_composer_row .btn {
+            min-width: 44px;
+            min-height: 44px;
+        }
+
+        .o_zalo_composer_hint span:first-child {
+            display: none;
+        }
     }
 
     /* Compact kanban cards */
@@ -38,22 +359,6 @@
 
 /* ===== Protected user styling ===== */
 .o_zalo_protected {
-    border-left: 3px solid #f0a000 !important;
-    background: #fff8e1 !important;
-}
-
-/* ===== Chat thread styling ===== */
-.o_zalo_chatbot_thread {
-    .o_message_bubble {
-        border-radius: 12px;
-        word-wrap: break-word;
-    }
-
-    .o_message.outgoing .o_message_bubble {
-        border-bottom-right-radius: 4px;
-    }
-
-    .o_message.incoming .o_message_bubble {
-        border-bottom-left-radius: 4px;
-    }
+    border-left: 3px solid var(--bs-warning-border-subtle) !important;
+    background: var(--bs-warning-bg-subtle) !important;
 }

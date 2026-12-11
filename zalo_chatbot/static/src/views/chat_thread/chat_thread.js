@@ -32,6 +32,7 @@ export class ZaloChatbotChatThread extends Component {
     static components = { ZaloChatbotComposer, ZaloChatbotMessageList };
     static props = {
         conversationId: { type: Number },
+        onBack: { type: Function, optional: true },
     };
 
     setup() {
@@ -42,6 +43,7 @@ export class ZaloChatbotChatThread extends Component {
 
         this.state = useState({
             conversation: null,
+            header: null,
             messages: [],
             sending: false,
         });
@@ -82,6 +84,9 @@ export class ZaloChatbotChatThread extends Component {
                  "is_protected_user", "customer_priority"]
             );
             this.state.conversation = conv;
+            this.state.header = await this.orm.call(
+                "zalo.conversation", "get_chat_header", [[this.props.conversationId]]
+            );
 
             // Server checks the conversation access and returns each message
             // with its attachments as {id, name, mimetype, url}.
@@ -127,17 +132,22 @@ export class ZaloChatbotChatThread extends Component {
      * C19: Called by <Composer> via props.onSendMessage(text, attachmentIds).
      * Wraps action_send_text and forwards attachment_ids so the backend can
      * persist outgoing attachments (per Design §3.4: "passes attachment_ids through").
+     *
+     * Returns whether the server took the message: on a refusal (a file Zalo
+     * cannot take, a role that may not reply) the composer keeps the text and
+     * the files instead of losing them.
      */
     async sendViaComposer(text, attachmentIds) {
-        if (this.state.sending) return;
+        if (this.state.sending) return false;
         const trimmed = (text || "").trim();
         const attIds = Array.isArray(attachmentIds) ? attachmentIds : [];
-        if (!trimmed && attIds.length === 0) return;
+        if (!trimmed && attIds.length === 0) return false;
         if (trimmed.length > 2000) {
             this.notification.add("Text 1-2000 ký tự", { type: "warning" });
-            return;
+            return false;
         }
         this.state.sending = true;
+        let accepted = false;
         try {
             await this.orm.call(
                 "zalo.conversation",
@@ -145,11 +155,14 @@ export class ZaloChatbotChatThread extends Component {
                 [this.props.conversationId],
                 { text: trimmed, attachment_ids: attIds }
             );
+            accepted = true;
             await this.loadConversation();
         } catch (e) {
-            this.notification.add("Gửi thất bại: " + e.message, { type: "danger" });
+            const reason = e.data?.message || e.message;
+            this.notification.add("Gửi thất bại: " + reason, { type: "danger" });
         }
         this.state.sending = false;
+        return accepted;
     }
 
     /**

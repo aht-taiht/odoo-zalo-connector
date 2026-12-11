@@ -17,7 +17,11 @@ Bug E fix (2026-06-08):
 
 import logging
 
-from odoo import models
+from markupsafe import Markup
+
+from odoo import _, models
+from odoo.tools.mail import html2plaintext
+from odoo.exceptions import AccessDenied, AccessError, UserError, ValidationError
 
 _logger = logging.getLogger(__name__)
 
@@ -81,65 +85,64 @@ class DiscussChannel(models.Model):
                 continue
 
             text = self._zalo_extract_plain_text(msg.body or '')
-            # Phân loại attachment: chỉ image/* gửi được qua Zalo Bot sendPhoto.
-            # File khác (pdf, docx…) Zalo Bot Platform CHƯA hỗ trợ → skip + warn.
-            image_atts = msg.attachment_ids.filtered(
-                lambda a: (a.mimetype or '').startswith('image/')
-            )
-            other_atts = msg.attachment_ids - image_atts
-            if other_atts:
-                _logger.warning(
-                    "Conv %s: %d non-image attachment(s) bỏ qua khi forward "
-                    "(Zalo Bot không hỗ trợ gửi file): %s",
-                    conv.id, len(other_atts), other_atts.mapped('name'),
-                )
-
-            # Không có gì để gửi (text rỗng + không ảnh) → skip.
-            if not text and not image_atts:
+            attachments = msg.attachment_ids
+            # Nothing to send (empty text, no file) → skip.
+            if not text and not attachments:
                 continue
             if len(text) > 2000:
-                # Zalo Bot Platform giới hạn 2000 ký tự (cả text lẫn caption).
-                _logger.warning(
-                    "Discuss reply truncated 2000 chars for conv %s (was %d)",
-                    conv.id, len(text),
-                )
-                text = text[:2000]
+                # Zalo takes 2000 characters at most: say so rather than cut the reply.
+                channel._zalo_post_failure_note([_(
+                    "Tin dài %(length)s ký tự, Zalo chỉ nhận tối đa 2000. Hãy chia thành nhiều tin.",
+                    length=len(text),
+                )])
+                continue
 
             try:
-                # ``_zalo_skip_forward`` cho action_send_* → khi nó mirror
-                # ngược lại channel.message_post (mt_note), handler này skip.
-                # ``sudo()`` vì user có thể không phải member của chatbot
-                # (nhưng đã có quyền post vào discuss.channel).
-                conv_fwd = conv.sudo().with_context(_zalo_skip_forward=True)
-                if image_atts:
-                    # Mỗi ảnh → 1 lệnh sendPhoto. Caption=text chỉ gắn vào ẢNH
-                    # ĐẦU TIÊN (Zalo gắn caption per-photo); các ảnh còn lại
-                    # gửi không caption để khỏi lặp lại text.
-                    for idx, att in enumerate(image_atts):
-                        conv_fwd.action_send_photo_from_attachment(
-                            att.id, caption=(text if idx == 0 else None),
-                        )
-                    _logger.info(
-                        "Forwarded %d image(s) (+%d caption chars) Discuss → "
-                        "Zalo (conv %s, author %s)",
-                        len(image_atts), len(text), conv.id, msg.author_id.name,
-                    )
-                else:
-                    conv_fwd.action_send_text(text)
-                    _logger.info(
-                        "Forwarded Discuss reply → Zalo (conv %s, author %s, "
-                        "%d chars)",
-                        conv.id, msg.author_id.name, len(text),
-                    )
+                # ``_zalo_skip_forward``: what action_send_text posts back is
+                # not forwarded again. ``sudo()``: posting in the channel was
+                # allowed; action_send_text still checks the author's role.
+                sent = conv.sudo().with_context(
+                    _zalo_skip_forward=True,
+                    _zalo_discuss_message_id=msg.id,
+                ).action_send_text(text, attachment_ids=attachments.ids)
+                failed = sent.filtered(lambda m: m.state == 'failed')
+                if failed:
+                    channel._zalo_post_failure_note([
+                        f"{m.file_name or (_('Ảnh') if m.message_type == 'photo' else _('Tin nhắn'))}: {m.error_message}"
+                        for m in failed
+                    ])
+                _logger.info(
+                    "Forwarded Discuss reply → Zalo (conv %s, author %s, %d sent, %d failed)",
+                    conv.id, msg.author_id.name, len(sent) - len(failed), len(failed),
+                )
+            except (UserError, ValidationError, AccessError, AccessDenied) as e:
+                # Refused before sending (file type, size, role): say so in the channel.
+                channel._zalo_post_failure_note([e.args[0] if e.args else str(e)])
             except Exception:
                 _logger.exception(
                     "Failed to forward Discuss reply → Zalo (conv %s, msg %s)",
                     conv.id, msg.id,
                 )
-                # Nuốt exception: agent đã post được trong Discuss, lỗi gửi
-                # Zalo đã có audit log. KHÔNG raise để khỏi rollback mail.message.
+                channel._zalo_post_failure_note([_("Lỗi hệ thống khi gửi, xem log máy chủ.")])
 
         return msg
+
+    def _zalo_post_failure_note(self, lines):
+        """Tell the agents in the channel what did not reach the customer.
+
+        Before, a failed forward was only logged: the post looked sent.
+        """
+        self.ensure_one()
+        body = Markup("<p>⚠️ %s</p><ul>%s</ul>") % (
+            _("Chưa gửi được tới Zalo:"),
+            Markup('').join(Markup("<li>%s</li>") % line for line in lines),
+        )
+        self.sudo().with_context(_zalo_skip_forward=True, mail_create_nosubscribe=True).message_post(
+            body=body,
+            message_type='comment',
+            subtype_xmlid='mail.mt_note',
+            author_id=self.env.ref('base.partner_root').id,
+        )
 
     @staticmethod
     def _zalo_extract_plain_text(body_html):
@@ -150,11 +153,6 @@ class DiscussChannel(models.Model):
         """
         if not body_html:
             return ''
-        try:
-            from lxml import html as lxml_html
-            tree = lxml_html.fromstring(str(body_html))
-            return (tree.text_content() or '').strip()
-        except Exception:
-            # Fallback: thô bằng regex (đủ dùng cho tin text-only)
-            import re
-            return re.sub(r'<[^>]+>', '', str(body_html)).strip()
+        # Keeps line breaks: lxml's text_content() dropped <br>, gluing lines
+        # ("Giá 500.000<br>2 cái" reached the customer as "Giá 500.0002 cái").
+        return html2plaintext(str(body_html), include_references=False).strip()

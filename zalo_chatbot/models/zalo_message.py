@@ -181,21 +181,36 @@ class ZaloMessage(models.Model):
                 if conv.state == 'waiting':
                     vals['state'] = 'assigned' if conv.assigned_agent_id else 'open'
                 conv.sudo().write(vals)
-            elif msg.direction == 'outgoing':
-                conv.sudo().write({
-                    'unread_count': 0,  # Agent đã reply → reset unread
-                    'last_message_at': msg.sent_at,
-                    'last_message_preview': (msg.text_content or '')[:100],
-                    'last_message_direction': 'outgoing',
-                    'message_count': conv.message_count + 1,
-                    'state': 'waiting',  # Sau khi agent reply → chờ customer
-                })
+            elif msg.direction == 'outgoing' and msg.state == 'sent':
+                msg._apply_sent_to_conversation()
 
         return records
 
+    def _apply_sent_to_conversation(self):
+        """A reply Zalo took: the conversation now waits for the customer.
+
+        Not before: a refused reply must leave it with the agent, unread count
+        included, or the inbox shows it as answered.
+        """
+        for msg in self:
+            conv = msg.conversation_id
+            conv.sudo().write({
+                'unread_count': 0,  # Agent đã reply → reset unread
+                'last_message_at': msg.sent_at,
+                'last_message_preview': (msg.text_content or '')[:100],
+                'last_message_direction': 'outgoing',
+                'message_count': conv.message_count + 1,
+                'state': 'waiting',  # Sau khi agent reply → chờ customer
+            })
+
     def write(self, vals):
         check_internal_links(self.env, self._INTERNAL_LINKS, [vals])
-        return super().write(vals)
+        newly_sent = self.browse()
+        if vals.get('state') == 'sent':
+            newly_sent = self.filtered(lambda m: m.direction == 'outgoing' and m.state != 'sent')
+        result = super().write(vals)
+        newly_sent._apply_sent_to_conversation()
+        return result
 
     def unlink(self):
         """Odoo's copies of a message go with it: its files, the copy posted in

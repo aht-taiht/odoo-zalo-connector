@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="zalo_chatbot.ChatThread" owl="1">
-        <div class="o_zalo_chatbot_thread d-flex flex-column h-100">
-            <!-- Header -->
-            <div t-if="state.conversation" class="o_thread_header p-2 border-bottom">
-                <strong>
-                    <t t-esc="state.conversation?.external_user_name || state.conversation?.name || ''"/>
-                </strong>
-                <span t-if="state.conversation?.is_protected_user" class="badge text-bg-warning ms-2">Protected</span>
+        <div class="o_zalo_chatbot_thread">
+            <!-- Header: who, on which bot, in which state, handled by whom -->
+            <div class="o_zalo_chat_header">
+                <button t-if="props.onBack" type="button" class="btn btn-link text-reset p-0 o_zalo_back"
+                        title="Quay lại hội thoại" aria-label="Quay lại hội thoại" t-on-click="props.onBack">
+                    <i class="fa fa-arrow-left"/>
+                </button>
+                <div t-if="state.header" class="o_zalo_chat_title">
+                    <h4 class="o_zalo_chat_name" t-esc="state.header.name"/>
+                    <div class="o_zalo_chat_context">
+                        <span class="o_zalo_chat_bot"><i class="fa fa-commenting-o me-1" aria-hidden="true"/><t t-esc="state.header.bot_name"/></span>
+                        <span t-attf-class="badge rounded-pill o_zalo_state o_zalo_state_{{ state.header.state }}" t-esc="state.header.state_label"/>
+                        <span t-if="state.header.agent_name" class="o_zalo_chat_agent">
+                            <i class="fa fa-user-o me-1" aria-hidden="true"/><t t-esc="state.header.agent_name"/>
+                        </span>
+                        <span t-if="state.header.is_protected_user" class="badge rounded-pill text-bg-warning"
+                              title="Khách được bảo vệ (Nghị định 13/2023)">Protected</span>
+                    </div>
+                </div>
             </div>
 
             <!-- Messages (C19: delegated to <MessageList/>) -->
-            <div t-ref="thread" class="o_thread_messages flex-grow-1 p-2" style="overflow-y: auto; max-height: 60vh;">
+            <div t-ref="thread" class="o_thread_messages">
                 <ZaloChatbotMessageList
                     messages="state.messages"
                     isProtected="state.conversation?.is_protected_user || false"
