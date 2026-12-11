@@ -85,12 +85,18 @@
         padding: 72px 18px;
     }
 
-    /* The one editorial detail: a hairline with a small spaced label. */
+    /* The one editorial detail: a hairline with a small spaced label. It sticks
+       to the top of the thread, so the day being read is always in view. */
     .o_zalo_day_separator {
+        position: sticky;
+        top: 0;
+        z-index: 1;
         display: flex;
         align-items: center;
         gap: 10px;
         margin: 18px 0 10px;
+        padding: 3px 0;
+        background-color: $o-gray-100;
         font-size: 0.6875rem;
         font-weight: 600;
         letter-spacing: 0.08em;

@@ -19,6 +19,15 @@ registry.category("web_tour.tours").add("zalo_chat_screen_tour", {
             trigger: ".o_zalo_day_separator",
         },
         {
+            content: "The day label stays at the top while scrolling",
+            trigger: ".o_zalo_day_separator",
+            run() {
+                if (getComputedStyle(this.anchor).position !== "sticky") {
+                    throw new Error("day separator is not sticky");
+                }
+            },
+        },
+        {
             content: "Each message shows its time",
             trigger: ".o_message_bubble .o_zalo_msg_time",
         },
