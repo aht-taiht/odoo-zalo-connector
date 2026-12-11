@@ -195,6 +195,25 @@
             <field name="groups" eval="[(4, ref('group_admin'))]"/>
         </record>
 
+
+        <!-- Audit log: each bot's admins and supervisors read that bot's lines;
+             the global Zalo admin reads all. -->
+        <record id="rule_audit_bot_leads" model="ir.rule">
+            <field name="name">Audit: Admin/Supervisor of the bot</field>
+            <field name="model_id" ref="model_zalo_chatbot_audit"/>
+            <field name="domain_force">[
+                '|', ('chatbot_id.member_ids', 'any', [('user_id', '=', user.id), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])]),
+                '&amp;', ('chatbot_id.member_ids', 'not any', [('user_id', '=', user.id), ('active', '=', True)]),
+                ('chatbot_id.access_group_ids', 'any', [('group_id', 'in', user.all_group_ids.ids), ('active', '=', True), ('role', 'in', ['admin', 'supervisor'])])
+            ]</field>
+            <field name="groups" eval="[(4, ref('group_supervisor'))]"/>
+        </record>
+        <record id="rule_audit_admin" model="ir.rule">
+            <field name="name">Audit: Zalo admin reads all</field>
+            <field name="model_id" ref="model_zalo_chatbot_audit"/>
+            <field name="domain_force">[(1, '=', 1)]</field>
+            <field name="groups" eval="[(4, ref('group_admin'))]"/>
+        </record>
     </data>
 </odoo>
 

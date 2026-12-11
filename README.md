@@ -41,6 +41,7 @@ is a different tool; this module does not connect to it.
 - State and assignment change through the conversation's buttons; changing the assignee on the
   form assigns through the same checks (eligible agent, audit, Discuss channel).
 - With an assignment mode on the bot, a customer's message assigns a conversation nobody handles.
+- The global Zalo Admin group is admin of every bot.
 - Bot tokens and secrets are readable by Zalo administrators only.
 - Supervisors and Admins of a bot can delete a message from Odoo (trash icon in the chat). Its files,
   its copy in Discuss and the webhook payload kept by its queue job are deleted too; the audit log

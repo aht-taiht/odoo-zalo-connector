@@ -4,12 +4,14 @@
 Spec: FRS §3.7 (composer upload)
 - POST /zalo/chatbot/upload
 - multipart/form-data with `conversation_id` + `file` field
-- Validates size (10MB max, Zalo Bot Platform limit) + mimetype
+- Takes what Zalo's sendFile takes: its list of extensions, up to 50 MB; the mimetype
+  comes from the file name, not from the browser
 - Creates ir.attachment linked to zalo.conversation
 - Returns JSON with attachment id + url
 """
 import base64
 import json
+import mimetypes
 import logging
 
 from odoo import http
@@ -18,19 +20,8 @@ from odoo.http import request
 
 _logger = logging.getLogger(__name__)
 
-# 10 MB max (Zalo Bot Platform limit)
-MAX_FILE_SIZE = 10 * 1024 * 1024
-ALLOWED_TYPES = {
-    'image/jpeg',
-    'image/png',
-    'image/gif',
-    'image/webp',
-    'application/pdf',
-    'application/msword',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.ms-excel',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-}
+# What Zalo's sendFile takes by upload (sendPhoto: 10 MB; bigger pictures go as files).
+MAX_FILE_SIZE = 50 * 1024 * 1024
 
 
 class ZaloChatbotUploadController(http.Controller):
@@ -75,14 +66,17 @@ class ZaloChatbotUploadController(http.Controller):
                 413, 'file_too_large', max_bytes=MAX_FILE_SIZE,
             )
 
-        # 4. Validate mimetype
-        mimetype = file.content_type or 'application/octet-stream'
-        if mimetype not in ALLOWED_TYPES:
-            return self._error(415, 'type_not_allowed', mimetype=mimetype)
+        # 4. Validate the type: Zalo's list of extensions, and the mimetype
+        #    from the name, not the browser's word for it.
+        name = (file.filename or '').replace('\\', '/').rsplit('/', 1)[-1]
+        extension = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+        if extension not in request.env['zalo.conversation']._ZALO_FILE_EXTENSIONS:
+            return self._error(415, 'type_not_allowed', extension=extension)
+        mimetype = mimetypes.guess_type(name)[0] or 'application/octet-stream'
 
-        # 5. Create ir.attachment
-        attachment = request.env['ir.attachment'].sudo().create({
-            'name': file.filename,
+        # 5. Create ir.attachment (HTML/SVG/XML would be stored as text/plain)
+        attachment = request.env['ir.attachment'].sudo().with_context(attachments_mime_plainxml=True).create({
+            'name': name,
             'datas': base64.b64encode(file_data).decode(),
             'mimetype': mimetype,
             'res_model': 'zalo.conversation',

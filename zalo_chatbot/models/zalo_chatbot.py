@@ -373,6 +373,7 @@ class ZaloChatbot(models.Model):
             dict: notification action
         """
         self.ensure_one()
+        self.check_access('write')  # buttons are hidden by groups, RPC is not
         webhook_secret = self.sudo().webhook_secret
         if not webhook_secret:
             raise ValidationError(_("Vui lòng set webhook_secret trước."))
@@ -411,6 +412,7 @@ class ZaloChatbot(models.Model):
     def action_test_connection(self):
         """Test connection tới Zalo API."""
         self.ensure_one()
+        self.check_access('write')  # buttons are hidden by groups, RPC is not
         api_service = self._get_oa_safe_api_service()
         result = api_service.get_me()
         if result.get('ok'):

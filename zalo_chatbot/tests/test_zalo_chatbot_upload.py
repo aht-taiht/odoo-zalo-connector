@@ -64,13 +64,40 @@ class TestUploadController(HttpCase):
         self.assertEqual(att.res_id, self.conv.id)
 
     def test_upload_oversize_rejected(self):
-        """File > 10MB → 413 error."""
-        big_data = b'x' * (10 * 1024 * 1024 + 1)
-        response = self.url_open(
-            '/zalo/chatbot/upload',
-            data={'conversation_id': str(self.conv.id), 'csrf_token': self._csrf()},
-            files=[('file', ('big.bin', big_data, 'application/pdf'))],
-        )
+        """File over the limit (50 MB, Zalo's sendFile; lowered here) → 413 error."""
+        from unittest.mock import patch
+        big_data = b'x' * 2001
+        with patch('odoo.addons.zalo_chatbot.controllers.upload.MAX_FILE_SIZE', 2000):
+            response = self.url_open(
+                '/zalo/chatbot/upload',
+                data={'conversation_id': str(self.conv.id), 'csrf_token': self._csrf()},
+                files=[('file', ('big.pdf', big_data, 'application/pdf'))],
+            )
         self.assertEqual(response.status_code, 413)
         data = json.loads(response.content)
         self.assertEqual(data['error'], 'file_too_large')
+
+    def _upload(self, name, data, mimetype):
+        return self.url_open(
+            '/zalo/chatbot/upload',
+            data={'conversation_id': str(self.conv.id), 'csrf_token': self._csrf()},
+            files=[('file', (name, data, mimetype))],
+        )
+
+    def test_upload_takes_what_zalo_takes(self):
+        """A PowerPoint, as browsers often send it (octet-stream): Zalo's sendFile takes it."""
+        response = self._upload('thuyet-minh.pptx', b'PK\x03\x04 slides', 'application/octet-stream')
+        self.assertEqual(response.status_code, 200)
+        att = self.env['ir.attachment'].browse(json.loads(response.content)['id'])
+        self.assertEqual(att.mimetype, 'application/vnd.openxmlformats-officedocument.presentationml.presentation')
+
+    def test_upload_refuses_what_zalo_refuses(self):
+        response = self._upload('trang.html', b'<script>alert(1)</script>', 'text/html')
+        self.assertEqual(response.status_code, 415)
+
+    def test_upload_does_not_trust_the_browser_mimetype(self):
+        response = self._upload('bao-gia.pdf', b'<script>alert(1)</script>', 'text/html')
+        self.assertEqual(response.status_code, 200)
+        att = self.env['ir.attachment'].browse(json.loads(response.content)['id'])
+        self.assertNotIn('html', att.mimetype)
+

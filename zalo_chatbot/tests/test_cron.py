@@ -90,24 +90,27 @@ class TestCronHealthCheck(TransactionCase):
         self.assertEqual(self.bot_personal.state, 'error')
 
     def test_health_check_skips_inactive_bots(self):
-        """Bot active=False → KHÔNG check.
+        """Bot active=False → its token is not checked.
 
-        Odoo 19 limitation: model methods wrapped by Method descriptor
-        cannot be patched via patch.object on __class__.
-        Skip test này — manual verify qua bash script rằng cron skip inactive bots.
+        Before, this test only repeated a search and never ran the cron (its
+        docstring claimed the method could not be patched; the rest of the
+        suite patches _get_zalo_api_service).
         """
-        # Setup: deactivate all bots
         self.bot_personal.active = False
         self.bot_oa.active = False
+        mock_api = MagicMock()
+        mock_api.get_me.return_value = {'ok': True, 'result': {'id': 1}}
+        checked = []
 
-        # Run cron WITHOUT patch (sẽ gọi API thật → fail hoặc timeout)
-        # Thay vào đó, manually check logic: search với active=True
-        active_bots = self.env['zalo.chatbot'].search([
-            ('active', '=', True),
-        ])
-        # Test bots bị deactivate → KHÔNG nằm trong active_bots
-        self.assertNotIn(self.bot_personal, active_bots)
-        self.assertNotIn(self.bot_oa, active_bots)
+        def factory(bot):
+            checked.append(bot.id)
+            return mock_api
+
+        with patch.object(self.bot_personal.__class__, '_get_zalo_api_service', autospec=True, side_effect=factory):
+            self.env['zalo.chatbot']._cron_health_check()
+
+        self.assertNotIn(self.bot_personal.id, checked)
+        self.assertNotIn(self.bot_oa.id, checked)
 
     def test_health_check_handles_exception_gracefully(self):
         """Exception khi call API → state='error' (không crash cron)."""

@@ -50,3 +50,4 @@ from . import test_review_criticals
 from . import test_outbound_robustness
 from . import test_permissions_by_bot
 from . import test_auto_assign_on_message
+from . import test_review_remaining

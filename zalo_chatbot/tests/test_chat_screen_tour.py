@@ -50,3 +50,11 @@ class TestChatScreenTour(HttpCase):
 
         self.start_tour(f'/odoo/action-zalo_chatbot.action_zalo_conversation/{conv.id}',
                         'zalo_chat_screen_tour', login='admin')
+
+    def test_refused_upload_gives_the_paperclip_back(self):
+        bot = self.env['zalo.chatbot'].create({'name': 'Upload bot', 'type': 'personal', 'bot_token': '888:U'})
+        self.env['zalo.chatbot.member'].create({
+            'chatbot_id': bot.id, 'user_id': self.env.ref('base.user_admin').id, 'role': 'supervisor'})
+        conv = self.env['zalo.conversation'].create({'chatbot_id': bot.id, 'external_user_id': 'up_cust'})
+        self.start_tour(f'/odoo/action-zalo_chatbot.action_zalo_conversation/{conv.id}',
+                        'zalo_upload_refused_tour', login='admin')

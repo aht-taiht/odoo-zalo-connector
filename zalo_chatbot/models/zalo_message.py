@@ -194,6 +194,15 @@ class ZaloMessage(models.Model):
         """
         for msg in self:
             conv = msg.conversation_id
+            if not conv.first_response_at and msg.sent_at:
+                asked = self.sudo().search([
+                    ('conversation_id', '=', conv.id), ('direction', '=', 'incoming'),
+                    ('sent_at', '!=', False)], order='sent_at asc, id asc', limit=1)
+                if asked and asked.sent_at <= msg.sent_at:
+                    conv.sudo().write({
+                        'first_response_at': msg.sent_at,
+                        'first_response_time_seconds': int((msg.sent_at - asked.sent_at).total_seconds()),
+                    })
             conv.sudo().write({
                 'unread_count': 0,  # Agent đã reply → reset unread
                 'last_message_at': msg.sent_at,

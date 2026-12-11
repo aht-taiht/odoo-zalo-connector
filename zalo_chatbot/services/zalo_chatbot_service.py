@@ -72,6 +72,11 @@ class ZaloChatbotService:
         if not user or not user.exists():
             return None
 
+        # 0. The global Zalo admin group is admin of every bot (its record
+        #    rules already show them everything).
+        if user.sudo().has_group('zalo_chatbot.group_admin'):
+            return 'admin'
+
         # 1. Check Member path (per-user) — wins
         member = self.env['zalo.chatbot.member'].sudo().search([
             ('chatbot_id', '=', self.chatbot.id),
@@ -334,6 +339,7 @@ class ZaloChatbotService:
                 'closed_at': False,
                 'closed_by': False,
                 'close_reason': False,
+                'stale_alert_sent_at': False,
             })
 
         if not conv:
@@ -427,7 +433,13 @@ class ZaloChatbotService:
         channel such as ``zalo_chatbot_<id>`` can be subscribed to by any
         session and would leak message snippets.
         """
-        users = self.get_eligible_agents() | conversation.sudo().assigned_agent_id
+        agents = self.get_eligible_agents()
+        assignee = conversation.sudo().assigned_agent_id
+        if assignee:
+            # Handled: its agent and those who oversee the bot, not every agent.
+            users = assignee | agents.filtered(lambda u: self.get_user_role(u) in ('admin', 'supervisor'))
+        else:
+            users = agents  # in the queue: anyone may claim it
         return users.filtered('active').partner_id
 
     def _push_incoming_message_bus(self, conversation, message_data, event_name):

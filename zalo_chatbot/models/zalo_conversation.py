@@ -115,6 +115,10 @@ class ZaloConversation(models.Model):
         string='Protected User',
         help='User thuộc nhóm bảo vệ (NĐ13/2023/NĐ-CP)',
     )
+    stale_alert_sent_at = fields.Datetime(
+        string='Unassigned Alert Sent', readonly=True, copy=False,
+        help='When supervisors were told nobody had taken this conversation; cleared when it goes back to the queue.',
+    )
     customer_priority = fields.Selection([
         ('low', 'Low'),
         ('normal', 'Normal'),
@@ -154,6 +158,7 @@ class ZaloConversation(models.Model):
         'discuss.channel',
         string='Discuss Channel',
         ondelete='set null',
+        index='btree_not_null',  # searched on every post in every Discuss channel
         help='Discuss channel tự động tạo cho conversation này. '
              'Dùng để integrate với mail.message + Discuss UI.',
     )
@@ -675,8 +680,13 @@ class ZaloConversation(models.Model):
             conv.sudo().write({
                 'assigned_agent_id': self.env.user.id,
                 'assigned_at': fields.Datetime.now(),
+                'assigned_by': self.env.user.id,
                 'state': 'assigned',
             })
+            # Like an assignment: the agent joins the customer's Discuss channel.
+            if conv._mail_channel_id and self.env.user.partner_id:
+                conv._mail_channel_id.sudo().add_members(
+                    partner_ids=self.env.user.partner_id.ids, post_joined_message=False)
 
             self.env['zalo.chatbot.audit'].sudo().create({
                 'chatbot_id': conv.chatbot_id.id,
@@ -962,6 +972,7 @@ class ZaloConversation(models.Model):
             conv.sudo().write({
                 'assigned_agent_id': False,
                 'assigned_at': False,
+                'stale_alert_sent_at': False,
                 'state': 'open' if conv.state in ('assigned', 'waiting') else conv.state,
             })
             self.env['zalo.chatbot.audit'].sudo().create({
@@ -1299,6 +1310,7 @@ class ZaloConversation(models.Model):
             ('state', '=', 'open'),
             ('assigned_agent_id', '=', False),
             ('create_date', '<', threshold),
+            ('stale_alert_sent_at', '=', False),  # once per wait, not every 10 minutes
         ])
 
         for conv in stale:
@@ -1308,3 +1320,4 @@ class ZaloConversation(models.Model):
                     f"⚠️ Conv #{conv.id} chưa được assign > 30 phút",
                     conv.partner_id.name or conv.external_user_name,
                 )
+            conv.sudo().write({'stale_alert_sent_at': fields.Datetime.now()})

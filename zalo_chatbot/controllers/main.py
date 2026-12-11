@@ -58,7 +58,9 @@ class ZaloChatbotWebhookController(http.Controller):
         expected_secret = chatbot.webhook_secret or ''
         # A bot without a configured secret must not accept anything:
         # compare_digest('', '') would otherwise let every request in.
-        if not expected_secret or not hmac.compare_digest(provided_secret, expected_secret):
+        # Bytes: compare_digest refuses str with non-ASCII characters (a 500 instead of a 403).
+        if not expected_secret or not hmac.compare_digest(
+                provided_secret.encode('utf-8', 'surrogateescape'), expected_secret.encode('utf-8')):
             _logger.warning(
                 "Webhook auth failed. bot_id=%s ip=%s",
                 bot_id, request.httprequest.remote_addr,
@@ -79,7 +81,7 @@ class ZaloChatbotWebhookController(http.Controller):
                 hashlib.sha256,
             ).hexdigest()
             if not hmac.compare_digest(
-                provided_signature[7:], expected_sig
+                provided_signature[7:].encode('utf-8', 'surrogateescape'), expected_sig.encode('utf-8')
             ):
                 _logger.warning(
                     "Webhook HMAC signature mismatch. bot_id=%s",

@@ -55,6 +55,7 @@ export class ZaloChatbotComposer extends Component {
 
     async _uploadFile(file, convId) {
         this.state.uploading = true;
+        // finally: a refused upload (wrong type, too big) must give the paperclip back.
         try {
             const formData = new FormData();
             formData.append("conversation_id", convId);
@@ -75,8 +76,9 @@ export class ZaloChatbotComposer extends Component {
             this.notification.add(`Uploaded: ${result.name}`, { type: "success" });
         } catch (e) {
             this.notification.add(`Upload thất bại: ${e.message}`, { type: "danger" });
+        } finally {
+            this.state.uploading = false;
         }
-        this.state.uploading = false;
     }
 
     removeAttachment(attId) {
