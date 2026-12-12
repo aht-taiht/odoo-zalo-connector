@@ -4,6 +4,8 @@
 Task 1: Auto-create discuss.channel for new zalo.conversation.
 Task 4: Outbound action_send_text mirrors to mail.message.
 """
+import base64
+
 from odoo.tests import TransactionCase, tagged
 
 
@@ -367,7 +369,7 @@ class TestDiscussImageForward(TransactionCase):
     def _make_image_attachment(self, name='pic.png'):
         return self.env['ir.attachment'].create({
             'name': name,
-            'datas': _PNG_1X1_B64,
+            'raw': base64.b64decode(_PNG_1X1_B64),  # Odoo 20: no 'datas' field
             'mimetype': 'image/png',
         })
 
@@ -403,7 +405,7 @@ class TestDiscussImageForward(TransactionCase):
             mock_api.send_message.called,
             "Image-only post KHÔNG được gửi text rỗng qua send_message.",
         )
-        self.assertEqual(mock_api.send_photo_file.call_args.kwargs.get('content'), att.raw)
+        self.assertEqual(mock_api.send_photo_file.call_args.kwargs.get('content'), att.raw.content)
 
     def test_image_with_text_uses_text_as_caption(self):
         """Post ảnh + text → send_photo với caption=text."""

@@ -73,10 +73,10 @@ class ResUsers(models.Model):
         """
         self.ensure_one()
         try:
-            # simple_notification on the user's own partner channel is shown
-            # as a toast by the web client (bus simple_notification service).
+            # simple_notification on the user's own channel is shown as a toast
+            # by the web client (Odoo 20 deprecates partner channels).
             self.env['bus.bus'].sudo()._sendone(
-                self.partner_id, 'simple_notification', {
+                self, 'simple_notification', {
                     'title': title,
                     'message': body,
                     'type': 'warning',

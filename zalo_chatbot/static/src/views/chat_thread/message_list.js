@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
+import { Component, t, useProps } from "@odoo/owl";
 import { deserializeDateTime } from "@web/core/l10n/dates";
 import { ZaloChatbotAttachmentList } from "@zalo_chatbot/views/chat_thread/attachment_list";
 
@@ -15,11 +15,11 @@ const { DateTime } = luxon;
 export class ZaloChatbotMessageList extends Component {
     static template = "zalo_chatbot.MessageList";
     static components = { ZaloChatbotAttachmentList };
-    static props = {
-        messages: { type: Array },
-        isProtected: { type: Boolean, optional: true },
-        onDeleteMessage: { type: Function, optional: true },
-    };
+    props = useProps({
+        messages: t.array(),
+        isProtected: t.boolean().optional(),
+        onDeleteMessage: t.function().optional(),
+    });
 
     get isEmpty() {
         return !this.props.messages || this.props.messages.length === 0;

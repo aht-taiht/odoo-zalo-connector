@@ -58,7 +58,7 @@ class TestInboundMediaTypes(_ZaloCase):
         self.assertIn('bao-gia.pdf', str(msg.mail_message_id.body))
 
     def test_file_over_size_limit_is_not_stored(self):
-        self.env['ir.config_parameter'].sudo().set_param('zalo_chatbot.media_max_bytes', '1000')
+        self.env['ir.config_parameter'].sudo().set_int('zalo_chatbot.media_max_bytes', 1000)
         fake = _fake_get(b'1' * 2000, 'application/zip')
         msg = self._receive('message.file.received', {
             'message_id': 'mt_big', 'file_url': 'https://zdn.vn/f/big',

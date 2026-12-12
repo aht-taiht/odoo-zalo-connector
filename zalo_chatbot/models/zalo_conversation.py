@@ -360,11 +360,12 @@ class ZaloConversation(models.Model):
             })
 
             # Thêm agent vào discuss.channel để họ thấy DM trong Discuss và
-            # nhận thông báo (unread) cho các tin inbound tiếp theo. add_members
-            # idempotent — không thêm trùng nếu agent đã là member.
+            # nhận thông báo (unread) cho các tin inbound tiếp theo. _add_members
+            # idempotent — không thêm trùng nếu agent đã là member. (Odoo 20 bỏ
+            # wrapper add_members(partner_ids=...), chỉ còn _add_members.)
             if conv._mail_channel_id and agent.partner_id:
-                conv._mail_channel_id.sudo().add_members(
-                    partner_ids=[agent.partner_id.id],
+                conv._mail_channel_id.sudo()._add_members(
+                    partners=agent.partner_id,
                     post_joined_message=False,
                 )
 
@@ -515,7 +516,7 @@ class ZaloConversation(models.Model):
             send = api_service.send_photo_file if kind == 'photo' else api_service.send_file
             result = send(
                 chat_id=self.external_user_id,
-                content=attachment.raw,
+                content=attachment.raw.content,  # Odoo 20: raw is a BinaryValue
                 filename=name,
                 mimetype=attachment.mimetype or 'application/octet-stream',
                 caption=caption or None,
@@ -685,8 +686,8 @@ class ZaloConversation(models.Model):
             })
             # Like an assignment: the agent joins the customer's Discuss channel.
             if conv._mail_channel_id and self.env.user.partner_id:
-                conv._mail_channel_id.sudo().add_members(
-                    partner_ids=self.env.user.partner_id.ids, post_joined_message=False)
+                conv._mail_channel_id.sudo()._add_members(
+                    partners=self.env.user.partner_id, post_joined_message=False)
 
             self.env['zalo.chatbot.audit'].sudo().create({
                 'chatbot_id': conv.chatbot_id.id,
@@ -1272,10 +1273,9 @@ class ZaloConversation(models.Model):
         - active = False
         """
         # Get retention days from config (default 7)
-        retention_days = int(
-            self.env['ir.config_parameter'].sudo().get_param(
-                'zalo_chatbot.closed_retention_days', 7
-            )
+        # Odoo 20: typed getters replace get_param; an unset or invalid value gives the default.
+        retention_days = self.env['ir.config_parameter'].sudo().get_int(
+            'zalo_chatbot.closed_retention_days', 7
         )
         cutoff = fields.Datetime.subtract(
             fields.Datetime.now(), days=retention_days

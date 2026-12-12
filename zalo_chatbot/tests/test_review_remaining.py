@@ -32,7 +32,7 @@ class TestReviewRemaining(_ZaloCase):
     def test_global_zalo_admin_replies_from_discuss(self):
         api = MagicMock(**{'send_message.return_value': OK})
         channel = self.conv_a._mail_channel_id
-        channel.sudo().add_members(partner_ids=self.boss.partner_id.ids)
+        channel.sudo()._add_members(partners=self.boss.partner_id)  # Odoo 20: add_members(partner_ids=) is gone
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
             channel.with_user(self.boss).message_post(body='Chào anh', message_type='comment')
         api.send_message.assert_called_once()
@@ -40,15 +40,16 @@ class TestReviewRemaining(_ZaloCase):
     # --- real-time snippets go to who handles the conversation ---
 
     def test_snippet_of_an_assigned_conversation_reaches_its_agent_and_the_leads(self):
-        partners = self.bot_a._get_service()._notification_partners(self.conv_a)
-        self.assertIn(self.agent.partner_id, partners)
-        self.assertIn(self.supervisor.partner_id, partners)
-        self.assertNotIn(self.agent2.partner_id, partners)
+        # Odoo 20: notifications go to users (partner channels are deprecated).
+        users = self.bot_a._get_service()._notification_users(self.conv_a)
+        self.assertIn(self.agent, users)
+        self.assertIn(self.supervisor, users)
+        self.assertNotIn(self.agent2, users)
 
     def test_snippet_of_an_unassigned_conversation_reaches_every_agent(self):
-        partners = self.bot_a._get_service()._notification_partners(self.conv_free)
-        self.assertIn(self.agent2.partner_id, partners)
-        self.assertIn(self.agent.partner_id, partners)
+        users = self.bot_a._get_service()._notification_users(self.conv_free)
+        self.assertIn(self.agent2, users)
+        self.assertIn(self.agent, users)
 
     # --- the unassigned alert is sent once ---
 

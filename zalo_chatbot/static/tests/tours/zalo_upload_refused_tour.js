@@ -28,7 +28,8 @@ registry.category("web_tour.tours").add("zalo_upload_refused_tour", {
         },
         {
             content: "The paperclip is back",
-            trigger: ".o_zalo_attach:not([disabled]) .fa-paperclip",
+            // Odoo 20 has no FontAwesome: the paperclip is the attach_file symbol.
+            trigger: ".o_zalo_attach:not([disabled]) .oi[data-icon='attach_file']",
         },
     ],
 });

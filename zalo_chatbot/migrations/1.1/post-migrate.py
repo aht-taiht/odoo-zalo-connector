@@ -118,9 +118,10 @@ def migrate(cr, version):
     # Bước 1b: convert các channel Zalo cũ từ 'chat' → 'group'.
     # 'chat' bị giới hạn 2 member và kích hoạt OdooBot auto-reply; 'group' cho
     # phép thêm agent được assign và không bị OdooBot can thiệp.
+    # Odoo 20: only chats carry member_indices (CHECK constraints both ways).
     cr.execute("""
         UPDATE discuss_channel
-        SET channel_type = 'group'
+        SET channel_type = 'group', member_indices = NULL
         WHERE channel_type = 'chat'
           AND id IN (
               SELECT _mail_channel_id FROM zalo_conversation

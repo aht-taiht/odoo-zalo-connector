@@ -243,7 +243,7 @@ class TestCronArchiveOldConversations(TransactionCase):
             'bot_token': 'token_arch',
         })
         # Set retention_days = 7 (default)
-        self.env['ir.config_parameter'].sudo().set_param(
+        self.env['ir.config_parameter'].sudo().set_int(
             'zalo_chatbot.closed_retention_days', 7
         )
 
@@ -271,7 +271,7 @@ class TestCronArchiveOldConversations(TransactionCase):
 
     def test_archive_uses_config_parameter_retention_days(self):
         """Đổi retention_days=2 → conv closed 3 ngày trước bị archive."""
-        self.env['ir.config_parameter'].sudo().set_param(
+        self.env['ir.config_parameter'].sudo().set_int(
             'zalo_chatbot.closed_retention_days', 2
         )
         conv = self._create_closed_conv(days_ago=3)

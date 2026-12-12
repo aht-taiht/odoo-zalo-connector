@@ -13,6 +13,7 @@ Spec: FRS §5.2 — Incoming Message Flow
 import json
 
 from odoo.tests import TransactionCase, tagged
+from odoo.addons.zalo_chatbot.tests.bus_values import bus_values
 
 
 def _make_payload(event_name, from_id='user_bus_001', text='Hello',
@@ -51,9 +52,10 @@ class TestZaloChatbotBusPush(TransactionCase):
         cls.env['zalo.chatbot.member'].create({
             'chatbot_id': cls.chatbot.id, 'user_id': cls.agent.id, 'role': 'agent',
         })
-        # Notifications go to each agent's partner channel, typed
+        # Notifications go to each agent's own channel, typed
         # "zalo_chatbot/notification" (never to a guessable string channel).
-        cls.channel_name = f'"res.partner",{cls.agent.partner_id.id}]'
+        # Odoo 20: the user's channel (partner channels are deprecated).
+        cls.channel_name = f'"res.users",{cls.agent.id}]'
 
     def test_process_incoming_pushes_notification_to_bus(self):
         """process_incoming phải push notification qua bus.bus._sendone.
@@ -71,7 +73,7 @@ class TestZaloChatbotBusPush(TransactionCase):
 
         # Verify precommit data có notification
         channel_name = self.channel_name
-        precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
+        precommit = bus_values(self.env)
         matched = [n for n in precommit if channel_name in n.get('channel', '')
                    and 'zalo_chatbot/notification' in n.get('message', '')]
         self.assertGreater(len(matched), 0, f"Phải có notification cho channel {channel_name}")
@@ -94,7 +96,7 @@ class TestZaloChatbotBusPush(TransactionCase):
 
         # Verify precommit data có chứa conv id
         channel_name = self.channel_name
-        precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
+        precommit = bus_values(self.env)
         matched = [
             n for n in precommit
             if channel_name in n.get('channel', '')

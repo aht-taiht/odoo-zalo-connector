@@ -9,7 +9,6 @@ Spec: FRS §3.7 (composer upload)
 - Creates ir.attachment linked to zalo.conversation
 - Returns JSON with attachment id + url
 """
-import base64
 import json
 import mimetypes
 import logging
@@ -77,7 +76,7 @@ class ZaloChatbotUploadController(http.Controller):
         # 5. Create ir.attachment (HTML/SVG/XML would be stored as text/plain)
         attachment = request.env['ir.attachment'].sudo().with_context(attachments_mime_plainxml=True).create({
             'name': name,
-            'datas': base64.b64encode(file_data).decode(),
+            'raw': file_data,  # Odoo 20: no more 'datas' field, raw takes the bytes
             'mimetype': mimetype,
             'res_model': 'zalo.conversation',
             'res_id': conv_id,

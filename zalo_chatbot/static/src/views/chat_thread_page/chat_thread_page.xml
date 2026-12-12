@@ -2,12 +2,12 @@
 <templates xml:space="preserve">
     <t t-name="zalo_chatbot.ChatThreadPage" owl="1">
         <div class="o_action o_zalo_chatbot_chat_thread_page">
-            <t t-if="conversationId">
-                <ZaloChatbotChatThread conversationId="conversationId" onBack.bind="onBack"/>
+            <t t-if="this.conversationId">
+                <ZaloChatbotChatThread conversationId="this.conversationId" onBack.bind="this.onBack"/>
             </t>
             <t t-else="">
                 <div class="alert alert-warning m-3">
-                    <i class="fa fa-exclamation-triangle"/>
+                    <i class="oi" data-icon="warning"/>
                     Không tìm thấy conversation_id trong context.
                 </div>
             </t>

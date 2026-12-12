@@ -81,7 +81,8 @@ class TestComposerWiring(TransactionCase):
         # Sub-component is referenced as a camelCase OWL tag in QWeb.
         self.assertIn("<ZaloChatbotComposer", body)
         self.assertIn("onSendMessage", body)
-        self.assertIn('thread="state.conversation"', body)
+        # Owl 3 (Odoo 20): template expressions reach the component through ``this``.
+        self.assertIn('thread="this.state.conversation"', body)
 
     def test_chat_thread_xml_uses_message_list(self):
         body = ET.tostring(
@@ -91,7 +92,7 @@ class TestComposerWiring(TransactionCase):
             encoding="unicode",
         )
         self.assertIn("ZaloChatbotMessageList", body)
-        self.assertIn('messages="state.messages"', body)
+        self.assertIn('messages="this.state.messages"', body)
 
     def test_chat_thread_xml_no_inline_textarea(self):
         # The old inline textarea + send button must be gone.

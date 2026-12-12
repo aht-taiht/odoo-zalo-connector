@@ -8,7 +8,6 @@ Tests vẫn pass vì behavior không đổi (model methods là thin wrapper).
 Spec: FRS-ZALO-CHATBOT-MANAGEMENT.md §2.1
 """
 
-import base64
 import io
 import logging
 from urllib.parse import urlparse
@@ -17,6 +16,7 @@ import qrcode
 
 from odoo import models, fields, api, _
 from odoo.exceptions import UserError, ValidationError
+from odoo.tools.binary import BinaryBytes
 
 _logger = logging.getLogger(__name__)
 
@@ -95,7 +95,8 @@ class ZaloChatbot(models.Model):
             qr.make(fit=True)
             png = io.BytesIO()
             qr.make_image(fill_color='black', back_color='white').save(png, format='PNG')
-            bot.qr_code = base64.b64encode(png.getvalue())
+            # Odoo 20: binary fields hold the content itself, not base64.
+            bot.qr_code = BinaryBytes(png.getvalue())
 
     @api.constrains('chat_url')
     def _check_chat_url(self):
@@ -379,7 +380,7 @@ class ZaloChatbot(models.Model):
             raise ValidationError(_("Vui lòng set webhook_secret trước."))
 
         api_service = self._get_oa_safe_api_service()
-        base_url = self.env['ir.config_parameter'].sudo().get_param('web.base.url')
+        base_url = self.env['ir.config_parameter'].sudo().get_str('web.base.url')
         webhook_url = f"{base_url}/zalo/chatbot/webhook/{self.id}"
 
         result = api_service.set_webhook(webhook_url, webhook_secret)

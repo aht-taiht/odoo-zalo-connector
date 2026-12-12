@@ -1,8 +1,9 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
+import { Component, useProps } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
+import { standardActionServiceProps } from "@web/webclient/actions/action_plugin";
 
 import { ZaloChatbotChatThread } from "@zalo_chatbot/views/chat_thread/chat_thread";
 
@@ -22,6 +23,7 @@ import { ZaloChatbotChatThread } from "@zalo_chatbot/views/chat_thread/chat_thre
 export class ZaloChatbotChatThreadAction extends Component {
     static template = "zalo_chatbot.ChatThreadPage";
     static components = { ZaloChatbotChatThread };
+    props = useProps(standardActionServiceProps);
 
     setup() {
         this.action = useService("action");

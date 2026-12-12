@@ -65,16 +65,18 @@ class TestPostMigrateScript(TransactionCase):
         """, (f"User {ext_user_id}", self.chatbot.id, ext_user_id, f"User {ext_user_id}"))
         conv_id = self.env.cr.fetchone()[0]
 
-        # Create channel manually (simulating pre-migrate.py)
+        # Create channel manually (simulating pre-migrate.py). Odoo 20 requires
+        # a chat to carry its member_indices (CHECK constraint); the legacy
+        # channels had the admin as member.
         self.env.cr.execute("""
             INSERT INTO discuss_channel (
-                name, channel_type, create_date, write_date,
+                name, channel_type, member_indices, create_date, write_date,
                 create_uid, write_uid
             ) VALUES (
-                %s, 'chat', NOW(), NOW(), 1, 1
+                %s, 'chat', %s, NOW(), NOW(), 1, 1
             )
             RETURNING id
-        """, (f"Channel {ext_user_id}",))
+        """, (f"Channel {ext_user_id}", f"p{self.env.ref('base.partner_admin').id}"))
         channel_id = self.env.cr.fetchone()[0]
 
         # Link conv to channel

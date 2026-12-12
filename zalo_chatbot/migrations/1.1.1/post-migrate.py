@@ -31,7 +31,7 @@ def migrate(cr, version):
     # 1. chat → group cho các channel Zalo (raw SQL — đổi channel_type)
     cr.execute("""
         UPDATE discuss_channel
-        SET channel_type = 'group'
+        SET channel_type = 'group', member_indices = NULL
         WHERE channel_type = 'chat'
           AND id IN (
               SELECT _mail_channel_id FROM zalo_conversation
@@ -42,7 +42,7 @@ def migrate(cr, version):
 
     # 1b. Backfill cột ``uuid`` còn thiếu. Channel do migration 1.1 tạo bằng
     #     raw SQL KHÔNG set ``uuid`` (default ORM ``_generate_random_token``
-    #     bị bỏ qua) → uuid = NULL. Khi add_members kích hoạt tính avatar,
+    #     bị bỏ qua) → uuid = NULL. Khi _add_members kích hoạt tính avatar,
     #     ``get_hsl_from_seed(self.uuid)`` gọi ``False.encode()`` → crash
     #     ``AttributeError: 'bool' object has no attribute 'encode'``.
     #     md5(random()||clock_timestamp()) cho token 32 ký tự (fits size=50),
@@ -75,8 +75,8 @@ def migrate(cr, version):
     added = 0
     for ch in channels:
         if not ch.channel_member_ids:
-            ch.add_members(
-                partner_ids=[admin_partner.id],
+            ch._add_members(  # Odoo 20: add_members(partner_ids=...) is gone
+                partners=admin_partner,
                 post_joined_message=False,
             )
             added += 1

@@ -1,19 +1,20 @@
 # Zalo for Odoo
 
-Odoo modules for working with Zalo customers. Each Odoo series is a branch (`19.0`); modules sit at
+Odoo modules for working with Zalo customers. Each Odoo series is a branch (`20.0` here); modules sit at
 the root of the branch.
 
 | Module | What it does | Depends on |
 |---|---|---|
 | `zalo_chatbot` | Shared inbox for a Zalo Bot Platform bot: webhook intake, per-bot roles, auto-assignment, Discuss integration, audit log | `mail`, `bus`, `queue_job` (OCA) |
 
-Store page: <https://apps.odoo.com/apps/modules/19.0/zalo_chatbot> · Related: [Zalo SSO Login](https://apps.odoo.com/apps/modules/19.0/zalo_sso)
+Store page: <https://apps.odoo.com/apps/modules/20.0/zalo_chatbot> · Related: [Zalo SSO Login](https://apps.odoo.com/apps/modules/19.0/zalo_sso)
 
 ## Setup
 
 1. Install [`queue_job`](https://github.com/OCA/queue) and run its job runner:
    `server_wide_modules = web,queue_job` and `workers > 0` in the Odoo configuration.
    Incoming webhooks are processed as jobs; without the runner they wait in the queue.
+   `queue_job` 20.0 needs the Python package `openupgradelib`.
 2. Install `zalo_chatbot`. The administrator gets the *Zalo Chatbot / Admin* group.
 3. Create the bot on Zalo ([Zalo's guide](https://bot.zapps.me/docs/create-bot/)): in the Zalo app,
    open the Official Account *Zalo Bot Manager*, tap *Tạo bot* in its chat menu and name the bot with

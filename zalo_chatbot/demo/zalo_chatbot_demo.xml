@@ -73,7 +73,7 @@
     </record>
     <record id="demo_att_size_chart" model="ir.attachment">
         <field name="name">bang-size-ao.png</field>
-        <field name="datas" type="base64" file="zalo_chatbot/demo/size_chart.png"/>
+        <field name="raw" type="bytes" file="zalo_chatbot/demo/size_chart.png"/>
         <field name="mimetype">image/png</field>
         <field name="res_model">zalo.conversation</field>
         <field name="res_id" ref="demo_conv_anh"/>

@@ -9,7 +9,6 @@ Workaround: Lưu ảnh vào ir.attachment, generate URL /web/image/<id>, gọi Z
 Spec: FRS §8.5 W1
 """
 
-import base64
 from unittest.mock import patch, MagicMock
 
 from odoo.tests import TransactionCase, tagged
@@ -63,10 +62,11 @@ class TestW1PhotoWorkaround(TransactionCase):
     def test_send_photo_from_attachment_uploads_the_picture(self):
         """The attachment's bytes go to Zalo sendPhoto: no public URL is made."""
         # Tạo attachment với binary
-        fake_image = base64.b64encode(b'\x89PNG\r\n\x1a\n fake image data')
+        # Odoo 20: no 'datas' field; 'raw' takes the bytes.
+        fake_image = b'\x89PNG\r\n\x1a\n fake image data'
         attachment = self.env['ir.attachment'].create({
             'name': 'test_photo.png',
-            'datas': fake_image,
+            'raw': fake_image,
             'res_model': 'zalo.conversation',
             'res_id': self.conv.id,
             'type': 'binary',
@@ -89,7 +89,7 @@ class TestW1PhotoWorkaround(TransactionCase):
         mock_api.send_photo_file.assert_called_once()
         call_args = mock_api.send_photo_file.call_args
         self.assertEqual(call_args.kwargs.get('chat_id'), self.conv.external_user_id)
-        self.assertEqual(call_args.kwargs.get('content'), attachment.raw)
+        self.assertEqual(call_args.kwargs.get('content'), attachment.raw.content)
         self.assertFalse(attachment.sudo().access_token)
 
         # Verify message created
@@ -109,7 +109,7 @@ class TestW1PhotoWorkaround(TransactionCase):
         """W1 fail → audit log message_failed."""
         attachment = self.env['ir.attachment'].create({
             'name': 'fail_test.png',
-            'datas': base64.b64encode(b'data'),
+            'raw': b'data',
             'res_model': 'zalo.conversation',
             'res_id': self.conv.id,
             'type': 'binary',

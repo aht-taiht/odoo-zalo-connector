@@ -260,8 +260,8 @@ class ZaloChatbotService:
         })
         # Like a manual assignment: the agent joins the customer's Discuss channel.
         if conversation._mail_channel_id and agent.partner_id:
-            conversation._mail_channel_id.sudo().add_members(
-                partner_ids=[agent.partner_id.id], post_joined_message=False)
+            conversation._mail_channel_id.sudo()._add_members(
+                partners=agent.partner_id, post_joined_message=False)
 
         self.env['zalo.chatbot.audit'].sudo().create({
             'chatbot_id': self.chatbot.id,
@@ -426,12 +426,13 @@ class ZaloChatbotService:
         self._push_incoming_message_bus(conv, message_data, event_name)
         return conv
 
-    def _notification_partners(self, conversation):
-        """Partners allowed to see this conversation in real time.
+    def _notification_users(self, conversation):
+        """Users allowed to see this conversation in real time.
 
-        Bus notifications go to each person's own partner channel: a string
-        channel such as ``zalo_chatbot_<id>`` can be subscribed to by any
-        session and would leak message snippets.
+        Bus notifications go to each person's own channel: a string channel
+        such as ``zalo_chatbot_<id>`` can be subscribed to by any session and
+        would leak message snippets. Odoo 20 deprecates sending to partners:
+        the channel is the user's.
         """
         agents = self.get_eligible_agents()
         assignee = conversation.sudo().assigned_agent_id
@@ -440,7 +441,7 @@ class ZaloChatbotService:
             users = assignee | agents.filtered(lambda u: self.get_user_role(u) in ('admin', 'supervisor'))
         else:
             users = agents  # in the queue: anyone may claim it
-        return users.filtered('active').partner_id
+        return users.filtered('active')
 
     def _push_incoming_message_bus(self, conversation, message_data, event_name):
         """Push notification lên bus.bus cho OWL UI realtime."""
@@ -454,8 +455,8 @@ class ZaloChatbotService:
                 'snippet': (message_data.get('text') or '')[:100],
             }
             Bus = self.env['bus.bus'].sudo()
-            for partner in self._notification_partners(conversation):
-                Bus._sendone(partner, 'zalo_chatbot/notification', payload)
+            for user in self._notification_users(conversation):
+                Bus._sendone(user, 'zalo_chatbot/notification', payload)
         except Exception as e:
             _logger.warning(
                 "Failed to push bus notification for bot %s: %s", self.chatbot.id, e
@@ -641,7 +642,7 @@ class ZaloChatbotService:
 
     def _media_max_bytes(self):
         """Largest voice/file/picture stored (system parameter ``zalo_chatbot.media_max_bytes``)."""
-        value = self.env['ir.config_parameter'].sudo().get_param('zalo_chatbot.media_max_bytes')
+        value = self.env['ir.config_parameter'].sudo().get_str('zalo_chatbot.media_max_bytes')
         return int(value) if str(value or '').isdigit() else self.DEFAULT_MEDIA_MAX_BYTES
 
     @staticmethod
@@ -773,8 +774,9 @@ class ZaloChatbotService:
             return False
         if parsed.scheme != 'https' or not parsed.hostname:
             return False
-        domains = self.env['ir.config_parameter'].sudo().get_param(
-            'zalo_chatbot.media_domains', self.DEFAULT_MEDIA_DOMAINS)
+        # Odoo 19's get_param(key, default) gave the default for an empty value too.
+        domains = self.env['ir.config_parameter'].sudo().get_str(
+            'zalo_chatbot.media_domains') or self.DEFAULT_MEDIA_DOMAINS
         host = parsed.hostname.lower().rstrip('.')
         allowed = [d.strip().lower() for d in domains.split(',') if d.strip()]
         if not any(host == d or host.endswith('.' + d) for d in allowed):

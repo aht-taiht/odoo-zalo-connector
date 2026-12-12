@@ -4,37 +4,37 @@
         <div class="o_zalo_chatbot_thread">
             <!-- Header: who, on which bot, in which state, handled by whom -->
             <div class="o_zalo_chat_header">
-                <button t-if="props.onBack" type="button" class="btn btn-link text-reset p-0 o_zalo_back"
-                        title="Quay lại hội thoại" aria-label="Quay lại hội thoại" t-on-click="props.onBack">
-                    <i class="fa fa-arrow-left"/>
+                <button t-if="this.props.onBack" type="button" class="btn btn-link text-reset p-0 o_zalo_back"
+                        title="Quay lại hội thoại" aria-label="Quay lại hội thoại" t-on-click="this.props.onBack">
+                    <i class="oi" data-icon="arrow_back"/>
                 </button>
-                <div t-if="state.header" class="o_zalo_chat_title">
-                    <h4 class="o_zalo_chat_name" t-esc="state.header.name"/>
+                <div t-if="this.state.header" class="o_zalo_chat_title">
+                    <h4 class="o_zalo_chat_name" t-out="this.state.header.name"/>
                     <div class="o_zalo_chat_context">
-                        <span class="o_zalo_chat_bot"><i class="fa fa-commenting-o me-1" aria-hidden="true"/><t t-esc="state.header.bot_name"/></span>
-                        <span t-attf-class="badge rounded-pill o_zalo_state o_zalo_state_{{ state.header.state }}" t-esc="state.header.state_label"/>
-                        <span t-if="state.header.agent_name" class="o_zalo_chat_agent">
-                            <i class="fa fa-user-o me-1" aria-hidden="true"/><t t-esc="state.header.agent_name"/>
+                        <span class="o_zalo_chat_bot"><i class="oi me-1" data-icon="mode_comment" aria-hidden="true"/><t t-out="this.state.header.bot_name"/></span>
+                        <span t-attf-class="badge rounded-pill o_zalo_state o_zalo_state_{{ this.state.header.state }}" t-out="this.state.header.state_label"/>
+                        <span t-if="this.state.header.agent_name" class="o_zalo_chat_agent">
+                            <i class="oi me-1" data-icon="person" aria-hidden="true"/><t t-out="this.state.header.agent_name"/>
                         </span>
-                        <span t-if="state.header.is_protected_user" class="badge rounded-pill text-bg-warning"
+                        <span t-if="this.state.header.is_protected_user" class="badge rounded-pill text-bg-warning"
                               title="Khách được bảo vệ (Nghị định 13/2023)">Protected</span>
                     </div>
                 </div>
             </div>
 
             <!-- Messages (C19: delegated to <MessageList/>) -->
-            <div t-ref="thread" class="o_thread_messages">
+            <div t-ref="this.threadRef" class="o_thread_messages">
                 <ZaloChatbotMessageList
-                    messages="state.messages"
-                    isProtected="state.conversation?.is_protected_user || false"
-                    onDeleteMessage.bind="deleteMessage"
+                    messages="this.state.messages"
+                    isProtected="this.state.conversation?.is_protected_user || false"
+                    onDeleteMessage.bind="this.deleteMessage"
                 />
             </div>
 
             <!-- Input (C19: delegated to <Composer/>) -->
-            <ZaloChatbotComposer t-if="state.conversation"
-                thread="state.conversation"
-                onSendMessage.bind="sendViaComposer"
+            <ZaloChatbotComposer t-if="this.state.conversation"
+                thread="this.state.conversation"
+                onSendMessage.bind="this.sendViaComposer"
             />
         </div>
     </t>

@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, useState, useRef, onMounted, onWillUnmount } from "@odoo/owl";
+import { Component, onMounted, onWillUnmount, proxy, signal, t, useProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
@@ -30,10 +30,11 @@ import { ZaloChatbotMessageList } from "@zalo_chatbot/views/chat_thread/message_
 export class ZaloChatbotChatThread extends Component {
     static template = "zalo_chatbot.ChatThread";
     static components = { ZaloChatbotComposer, ZaloChatbotMessageList };
-    static props = {
-        conversationId: { type: Number },
-        onBack: { type: Function, optional: true },
-    };
+    props = useProps({
+        conversationId: t.number(),
+        onBack: t.function().optional(),
+    });
+    threadRef = signal.ref();
 
     setup() {
         this.orm = useService("orm");
@@ -41,17 +42,15 @@ export class ZaloChatbotChatThread extends Component {
         this.busService = useService("bus_service");
         this.dialog = useService("dialog");
 
-        this.state = useState({
+        this.state = proxy({
             conversation: null,
             header: null,
             messages: [],
             sending: false,
         });
 
-        this.threadRef = useRef("thread");
-
         // The server sends "zalo_chatbot/notification" to each agent's own
-        // partner channel, which every logged-in session already listens to.
+        // user channel, which every logged-in session already listens to.
         this._busSubscriptionCallback = (payload, { id: notifId }) => {
             this._onBusNotification(payload, notifId);
         };
@@ -190,8 +189,9 @@ export class ZaloChatbotChatThread extends Component {
     }
 
     _scrollToBottom() {
-        if (this.threadRef.el) {
-            this.threadRef.el.scrollTop = this.threadRef.el.scrollHeight;
+        const thread = this.threadRef();
+        if (thread) {
+            thread.scrollTop = thread.scrollHeight;
         }
     }
 }

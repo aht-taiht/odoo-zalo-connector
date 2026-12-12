@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
+import { Component, t, useProps } from "@odoo/owl";
 
 /**
  * ZaloChatbotAttachmentList: render attachments for a single message.
@@ -15,10 +15,10 @@ import { Component } from "@odoo/owl";
  */
 export class ZaloChatbotAttachmentList extends Component {
     static template = "zalo_chatbot.AttachmentList";
-    static props = {
-        attachments: { type: Array },
-        readonly: { type: Boolean, optional: true },
-    };
+    props = useProps({
+        attachments: t.array(),
+        readonly: t.boolean().optional(),
+    });
 
     isImage(mimetype) {
         return (mimetype || '').startsWith('image/');
@@ -28,28 +28,29 @@ export class ZaloChatbotAttachmentList extends Component {
         return (mimetype || '').startsWith('audio/');
     }
 
+    /** Material Symbol of a file card (Odoo 20 ships no FontAwesome). */
     fileIcon(att) {
         const name = (att.name || "").toLowerCase();
         const mimetype = att.mimetype || "";
         if (mimetype === "application/pdf" || name.endsWith(".pdf")) {
-            return "fa-file-pdf-o";
+            return "picture_as_pdf";
         }
         if (/\.(docx?|odt|rtf)$/.test(name)) {
-            return "fa-file-word-o";
+            return "description";
         }
         if (/\.(xlsx?|ods|csv)$/.test(name)) {
-            return "fa-file-excel-o";
+            return "table_chart";
         }
         if (/\.(pptx?|odp)$/.test(name)) {
-            return "fa-file-powerpoint-o";
+            return "slideshow";
         }
         if (/\.(zip|rar|7z|gz)$/.test(name)) {
-            return "fa-file-archive-o";
+            return "folder_zip";
         }
         if (mimetype.startsWith("video/")) {
-            return "fa-file-video-o";
+            return "video_file";
         }
-        return "fa-file-o";
+        return "description";
     }
 
     formatSize(bytes) {

@@ -2,11 +2,11 @@
 <templates xml:space="preserve">
     <t t-name="zalo_chatbot.Composer" owl="1">
         <div class="o_zalo_chatbot_composer">
-            <div t-if="state.attachments.length > 0" class="o_attachment_preview">
-                <t t-foreach="state.attachments" t-as="att" t-key="att.id">
+            <div t-if="this.state.attachments.length > 0" class="o_attachment_preview">
+                <t t-foreach="this.state.attachments" t-as="att" t-key="att.id">
                     <span class="o_zalo_chip">
-                        <i t-att-class="att.mimetype.startsWith('image/') ? 'fa fa-picture-o' : 'fa fa-file-o'" aria-hidden="true"/>
-                        <span class="o_zalo_chip_name" t-esc="att.name"/>
+                        <i class="oi" t-att-data-icon="att.mimetype.startsWith('image/') ? 'image' : 'description'" aria-hidden="true"/>
+                        <span class="o_zalo_chip_name" t-out="att.name"/>
                         <button type="button" class="btn-close" t-att-aria-label="'Bỏ ' + att.name"
                                 t-on-click="() => this.removeAttachment(att.id)"/>
                     </span>
@@ -15,34 +15,35 @@
             <div class="o_zalo_composer_row">
                 <button type="button" class="btn btn-light o_zalo_attach"
                         title="Đính kèm ảnh hoặc tài liệu (tối đa 50 MB)" aria-label="Đính kèm"
-                        t-on-click="onUploadClick"
-                        t-att-disabled="state.uploading">
-                    <i t-att-class="state.uploading ? 'fa fa-spinner fa-spin' : 'fa fa-paperclip'"/>
+                        t-on-click="this.onUploadClick"
+                        t-att-disabled="this.state.uploading">
+                    <i class="oi" t-att-class="{'oi-spin': this.state.uploading}"
+                       t-att-data-icon="this.state.uploading ? 'progress_activity' : 'attach_file'"/>
                 </button>
-                <input t-ref="fileInput"
+                <input t-ref="this.fileInputRef"
                        type="file"
                        class="d-none"
                        multiple="true"
-                       t-att-accept="acceptedFiles"
-                       t-on-change="onFileSelected"/>
-                <textarea t-ref="input"
-                          class="form-control"
+                       t-att-accept="this.acceptedFiles"
+                       t-on-change="this.onFileSelected"/>
+                <textarea class="form-control"
                           rows="2"
                           placeholder="Nhập tin nhắn…"
-                          t-model="state.text"
-                          t-on-keydown="_onKeyDown"
-                          t-att-disabled="state.sending"/>
+                          t-model.proxy="this.state.text"
+                          t-on-keydown="this._onKeyDown"
+                          t-att-disabled="this.state.sending"/>
                 <button type="button" class="btn btn-primary o_zalo_send"
                         title="Gửi (Enter)" aria-label="Gửi"
-                        t-on-click="sendMessage"
-                        t-att-disabled="!canSend">
-                    <i t-att-class="state.sending ? 'fa fa-spinner fa-spin' : 'fa fa-paper-plane'"/>
+                        t-on-click="this.sendMessage"
+                        t-att-disabled="!this.canSend">
+                    <i class="oi" t-att-class="{'oi-spin': this.state.sending, 'oi-filled': !this.state.sending}"
+                       t-att-data-icon="this.state.sending ? 'progress_activity' : 'send'"/>
                 </button>
             </div>
             <div class="o_zalo_composer_hint">
                 <span>Enter để gửi · Shift+Enter xuống dòng</span>
-                <span t-if="charsLeft &lt; 200" t-attf-class="o_zalo_chars {{ charsLeft &lt; 0 ? 'text-danger' : '' }}">
-                    còn <t t-esc="charsLeft"/> ký tự
+                <span t-if="this.charsLeft &lt; 200" t-attf-class="o_zalo_chars {{ this.charsLeft &lt; 0 ? 'text-danger' : '' }}">
+                    còn <t t-out="this.charsLeft"/> ký tự
                 </span>
             </div>
         </div>

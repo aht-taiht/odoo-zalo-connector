@@ -40,7 +40,7 @@ class TestOutboundRobustness(_ZaloCase):
 
     def _post_in_discuss(self, api, body):
         channel = self.conv_a._mail_channel_id
-        channel.sudo().add_members(partner_ids=self.agent.partner_id.ids)
+        channel.sudo()._add_members(partners=self.agent.partner_id)  # Odoo 20: add_members(partner_ids=) is gone
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
             channel.with_user(self.agent).message_post(body=body, message_type='comment')
         return channel

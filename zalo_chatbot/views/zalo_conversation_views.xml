@@ -11,7 +11,7 @@
                 <header>
                     <button name="action_open_chat_thread" string="Open Chat"
                             type="object" class="btn-primary"
-                            icon="fa-comments"
+                            icon="forum" icon_class="oi-filled"
                             invisible="not id"/>
                     <button name="action_claim" string="Claim"
                             type="object" class="btn-primary"
@@ -31,7 +31,7 @@
                         </h1>
                         <div class="o_zalo_linked_user_badge mb-2"
                              invisible="not linked_user_id">
-                            <i class="fa fa-link text-success"/>
+                            <i class="oi text-success" data-icon="link"/>
                             <span class="text-muted">Odoo Account:</span>
                             <field name="linked_user_id" widget="many2one_avatar_user"
                                    readonly="1" nolabel="1"
@@ -95,7 +95,7 @@
                                     <t t-if="record.linked_user_id.raw_value">
                                         <span class="badge text-bg-success"
                                               title="User đã đăng ký Odoo qua Zalo SSO">
-                                            <i class="fa fa-check"/> Odoo User
+                                            <i class="oi" data-icon="check"/> Odoo User
                                         </span>
                                     </t>
                                     <t t-if="record.customer_priority.raw_value === 'vip'">
@@ -119,7 +119,7 @@
                                 <div class="o_kanban_card_footer_right">
                                     <t t-if="record.unread_count.raw_value > 0">
                                         <span class="badge text-bg-primary">
-                                            <t t-esc="record.unread_count.raw_value"/>
+                                            <t t-out="record.unread_count.raw_value"/>
                                         </span>
                                     </t>
                                 </div>

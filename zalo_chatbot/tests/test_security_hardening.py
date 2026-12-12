@@ -13,6 +13,7 @@ from odoo.exceptions import AccessError, UserError
 from odoo.tests import HttpCase, TransactionCase, tagged
 
 from odoo.addons.zalo_chatbot.services.zalo_bot_api import ZaloBotPlatformService
+from odoo.addons.zalo_chatbot.tests.bus_values import bus_values
 
 
 def _user(env, login, groups=()):
@@ -152,7 +153,7 @@ class TestBusTargets(_ZaloCase):
     which any logged-in session can subscribe to and read message snippets."""
 
     def _bus_values(self):
-        return self.env.cr.precommit.data.get('bus.bus.values', [])
+        return bus_values(self.env)
 
     def test_incoming_notification_not_on_guessable_channel(self):
         self.bot_a.process_incoming({'event_name': 'message.text.received', 'message': {
@@ -163,10 +164,11 @@ class TestBusTargets(_ZaloCase):
     def test_incoming_notification_reaches_bot_members(self):
         self.bot_a.process_incoming({'event_name': 'message.text.received', 'message': {
             'message_id': 'hard_bus_2', 'text': 'hello', 'from': {'id': 'hard_cust_a'}}})
-        targets = {json.loads(v['channel'])[2] for v in self._bus_values()
+        # Odoo 20: each person's channel is their user (partner channels are deprecated).
+        targets = {tuple(json.loads(v['channel'])[1:3]) for v in self._bus_values()
                    if json.loads(v['message'])['type'] == 'zalo_chatbot/notification'}
-        self.assertIn(self.agent.partner_id.id, targets)
-        self.assertNotIn(self.employee.partner_id.id, targets)
+        self.assertIn(('res.users', self.agent.id), targets)
+        self.assertNotIn(('res.users', self.employee.id), targets)
 
 
 @tagged('post_install', '-at_install', 'zalo_chatbot')
@@ -253,9 +255,9 @@ class TestSupervisorAlerts(_ZaloCase):
 
     def test_alert_reaches_supervisor_partner(self):
         self.supervisor._notify_channel('Stale', 'Customer X')
-        targets = [json.loads(v['channel'])[2] for v in self.env.cr.precommit.data.get('bus.bus.values', [])
+        targets = [tuple(json.loads(v['channel'])[1:3]) for v in bus_values(self.env)
                    if json.loads(v['message'])['type'] == 'simple_notification']
-        self.assertIn(self.supervisor.partner_id.id, targets)
+        self.assertIn(('res.users', self.supervisor.id), targets)
 
 
 @tagged('post_install', '-at_install', 'zalo_chatbot')

@@ -20,11 +20,11 @@ Flow:
 Test pattern: dùng mock service để không gọi network thật.
 """
 
-import base64
 from unittest.mock import patch, MagicMock
 
 from odoo.tests import TransactionCase, tagged
 from odoo.exceptions import AccessDenied, ValidationError
+from odoo.addons.zalo_chatbot.tests.bus_values import bus_values
 
 
 def _create_test_user(env, login, name):
@@ -278,7 +278,7 @@ class TestZaloConversationActionSendText(TransactionCase):
         """Helper: tạo ir.attachment image/png."""
         att = self.env['ir.attachment'].create({
             'name': 'test_photo.png',
-            'datas': base64.b64encode(b'\x89PNG\r\n\x1a\n fake image data'),
+            'raw': b'\x89PNG\r\n\x1a\n fake image data',  # Odoo 20: no 'datas' field
             'res_model': 'zalo.conversation',
             'res_id': conv.id,
             'type': 'binary',
@@ -290,7 +290,7 @@ class TestZaloConversationActionSendText(TransactionCase):
         """Helper: tạo ir.attachment application/pdf (file không phải image)."""
         att = self.env['ir.attachment'].create({
             'name': 'report.pdf',
-            'datas': base64.b64encode(b'%PDF-1.4 fake pdf content'),
+            'raw': b'%PDF-1.4 fake pdf content',
             'res_model': 'zalo.conversation',
             'res_id': conv.id,
             'type': 'binary',
@@ -344,7 +344,7 @@ class TestZaloConversationActionSendText(TransactionCase):
         self.assertEqual(len(fake_api.photo_calls), 1)
         photo_call = fake_api.photo_calls[0]
         self.assertEqual(photo_call['chat_id'], 'user_send_text_001')
-        self.assertEqual(photo_call['content'], image_att.raw)
+        self.assertEqual(photo_call['content'], image_att.raw.content)
         self.assertEqual(photo_call['caption'], 'Xem ảnh nè')
 
         # zalo.message state=sent
@@ -403,9 +403,9 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Hello with bus push'
             )
 
-        # Sent to the agent's own partner channel, typed zalo_chatbot/notification
-        channel_name = f'"res.partner",{self.agent.partner_id.id}]'
-        precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
+        # Sent to the agent's own channel (Odoo 20: the user's), typed zalo_chatbot/notification
+        channel_name = f'"res.users",{self.agent.id}]'
+        precommit = bus_values(self.env)
         matched = [
             n for n in precommit
             if channel_name in n.get('channel', '')
@@ -443,9 +443,9 @@ class TestZaloConversationActionSendText(TransactionCase):
                 'Will fail'
             )
 
-        # Sent to the agent's own partner channel, typed zalo_chatbot/notification
-        channel_name = f'"res.partner",{self.agent.partner_id.id}]'
-        precommit = self.env.cr.precommit.data.get('bus.bus.values', [])
+        # Sent to the agent's own channel (Odoo 20: the user's), typed zalo_chatbot/notification
+        channel_name = f'"res.users",{self.agent.id}]'
+        precommit = bus_values(self.env)
         matched = [
             n for n in precommit
             if channel_name in n.get('channel', '')

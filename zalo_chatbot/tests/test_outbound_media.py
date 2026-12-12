@@ -99,7 +99,7 @@ class TestOutboundMedia(_ZaloCase):
 
     def test_pictures_are_uploaded_not_published(self):
         api, sent = self._send('', self.jpg)
-        self.assertEqual(api.send_photo_file.call_args.kwargs['content'], self.jpg.raw)
+        self.assertEqual(api.send_photo_file.call_args.kwargs['content'], self.jpg.raw.content)
         self.assertFalse(self.jpg.sudo().access_token)
 
     def test_unsupported_file_is_refused_before_anything_is_sent(self):
@@ -125,7 +125,7 @@ class TestOutboundMedia(_ZaloCase):
     def test_document_posted_in_discuss_reaches_the_customer(self):
         api = MagicMock(**{'send_file.return_value': OK})
         channel = self.conv_a._mail_channel_id
-        channel.sudo().add_members(partner_ids=self.agent.partner_id.ids)
+        channel.sudo()._add_members(partners=self.agent.partner_id)  # Odoo 20: add_members(partner_ids=) is gone
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
             channel.with_user(self.agent).message_post(
                 body='Hợp đồng', message_type='comment', attachment_ids=self.pdf.ids)
@@ -135,7 +135,7 @@ class TestOutboundMedia(_ZaloCase):
     def test_discuss_says_when_zalo_refused(self):
         api = MagicMock(**{'send_file.return_value': {'ok': False, 'error_code': 433, 'description': 'File quá lớn'}})
         channel = self.conv_a._mail_channel_id
-        channel.sudo().add_members(partner_ids=self.agent.partner_id.ids)
+        channel.sudo()._add_members(partners=self.agent.partner_id)  # Odoo 20: add_members(partner_ids=) is gone
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
             channel.with_user(self.agent).message_post(
                 body='Hợp đồng', message_type='comment', attachment_ids=self.pdf.ids)
@@ -149,7 +149,7 @@ class TestOutboundMedia(_ZaloCase):
             'res_model': 'zalo.conversation', 'res_id': self.conv_b.id})
         api = MagicMock(**{'send_file.return_value': OK})
         channel = self.conv_a._mail_channel_id
-        channel.sudo().add_members(partner_ids=self.agent.partner_id.ids)
+        channel.sudo()._add_members(partners=self.agent.partner_id)  # Odoo 20: add_members(partner_ids=) is gone
         with patch.object(type(self.bot_a), '_get_zalo_api_service', return_value=api):
             try:
                 channel.with_user(self.agent).message_post(

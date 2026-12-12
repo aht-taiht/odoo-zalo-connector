@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, useState, useRef } from "@odoo/owl";
+import { Component, proxy, signal, t, useProps } from "@odoo/owl";
 import { useService } from "@web/core/utils/hooks";
 
 /**
@@ -14,18 +14,18 @@ import { useService } from "@web/core/utils/hooks";
  */
 export class ZaloChatbotComposer extends Component {
     static template = "zalo_chatbot.Composer";
-    static props = {
-        thread: { type: Object, optional: true },
-        composerModel: { type: Object, optional: true },
-        onSendMessage: { type: Function },
-    };
+    props = useProps({
+        thread: t.object().optional(),
+        composerModel: t.object().optional(),
+        onSendMessage: t.function(),
+    });
+    fileInputRef = signal.ref();
 
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.http = useService("http");
-        this.fileInputRef = useRef("fileInput");
-        this.state = useState({
+        this.state = proxy({
             text: "",
             attachments: [],
             uploading: false,
@@ -34,8 +34,9 @@ export class ZaloChatbotComposer extends Component {
     }
 
     onUploadClick() {
-        if (this.fileInputRef.el) {
-            this.fileInputRef.el.click();
+        const input = this.fileInputRef();
+        if (input) {
+            input.click();
         }
     }
 
