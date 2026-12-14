@@ -15,7 +15,7 @@ integration and an audit log. See static/description/index.html.
     "support": "support@innovasol.tech",
     "live_test_url": "https://odoo19.innovasol.tech",
     "license": "LGPL-3",
-    "images": ["static/description/banner.png"],
+    "images": ["static/description/banner.gif"],
     "depends": [
         "base",
         "mail",
